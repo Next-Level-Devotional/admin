@@ -40,6 +40,32 @@ type StoreProduct = {
   active: boolean;
 };
 
+type ModerationReport = {
+  id: string;
+  reporterDisplayName: string;
+  targetType: 'question' | 'answer' | 'learning' | 'user';
+  targetId: string;
+  reasonCode: string;
+  details: string | null;
+  status: string;
+  createdAt: string;
+  targetContent: {
+    title?: string | null;
+    body?: string | null;
+    displayName?: string | null;
+  };
+};
+
+type ModerationLearning = {
+  id: string;
+  devotionalDayId: string;
+  title: string;
+  body: string;
+  status: string;
+  createdAt: string;
+  authorDisplayName: string;
+};
+
 type Member = {
   id: string;
   email: string;
@@ -89,11 +115,30 @@ export default function AdminDashboard() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
+  const [mfaSetupRequired, setMfaSetupRequired] = useState(false);
+  const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
+  const [enrollmentChallenge, setEnrollmentChallenge] = useState<string | null>(
+    null,
+  );
+  const [enrollmentSecret, setEnrollmentSecret] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
   const [editions, setEditions] = useState<Edition[]>([]);
   const [products, setProducts] = useState<StoreProduct[]>([]);
+  const [moderationReports, setModerationReports] = useState<
+    ModerationReport[]
+  >([]);
+  const [moderationLearnings, setModerationLearnings] = useState<
+    ModerationLearning[]
+  >([]);
+  const [activeWorkspace, setActiveWorkspace] = useState<
+    'content' | 'moderation'
+  >('content');
+  const [reportFilter, setReportFilter] = useState('open');
+  const [learningFilter, setLearningFilter] = useState('pending_review');
+  const [moderationReason, setModerationReason] = useState('');
   const [selectedEditionId, setSelectedEditionId] = useState('');
   const [detail, setDetail] = useState<EditionDetail | null>(null);
   const [selectedDayNumber, setSelectedDayNumber] = useState(1);
@@ -129,13 +174,15 @@ export default function AdminDashboard() {
       const text = await response.text();
       const data = text ? JSON.parse(text) : null;
       if (!response.ok) {
-        if (response.status === 401) {
+        const message = errorMessage(data, `Request failed (${response.status}).`);
+        if (
+          response.status === 401 ||
+          message.includes('Recent administrator MFA verification required')
+        ) {
           setToken(null);
           setMember(null);
         }
-        throw new Error(
-          errorMessage(data, `Request failed (${response.status}).`),
-        );
+        throw new Error(message);
       }
       return data as T;
     },
@@ -147,24 +194,50 @@ export default function AdminDashboard() {
     setBusy(true);
     setFailure('');
     try {
-      const [currentMember, currentEditions, currentProducts] =
-        await Promise.all([
-          request<Member>('/auth/me'),
+      const currentMember = await request<Member>('/auth/me');
+      const canManageContent = currentMember.roles.some((role) =>
+        ['content_admin', 'super_admin'].includes(role),
+      );
+      const canModerate = currentMember.roles.some((role) =>
+        ['moderator', 'super_admin'].includes(role),
+      );
+      if (!canManageContent && !canModerate) {
+        setToken(null);
+        setMember(null);
+        throw new Error('This account does not have administration access.');
+      }
+      let currentEditions: Edition[] = [];
+      let currentProducts: StoreProduct[] = [];
+      let currentReports: ModerationReport[] = [];
+      let currentLearnings: ModerationLearning[] = [];
+      if (canManageContent) {
+        [currentEditions, currentProducts] = await Promise.all([
           request<Edition[]>('/admin/editions'),
           request<StoreProduct[]>('/admin/store-products'),
         ]);
-      if (
-        !currentMember.roles.some((role) =>
-          ['content_admin', 'super_admin'].includes(role),
-        )
-      ) {
-        setToken(null);
-        setMember(null);
-        throw new Error('This account does not have content administration access.');
+      }
+      if (canModerate) {
+        [currentReports, currentLearnings] = await Promise.all([
+          request<ModerationReport[]>(
+            `/community/moderation/reports?status=${reportFilter}`,
+          ),
+          request<ModerationLearning[]>(
+            `/community/moderation/learnings?status=${learningFilter}`,
+          ),
+        ]);
       }
       setMember(currentMember);
       setEditions(currentEditions);
       setProducts(currentProducts);
+      setModerationReports(currentReports);
+      setModerationLearnings(currentLearnings);
+      setActiveWorkspace((current) =>
+        current === 'moderation' && canModerate
+          ? 'moderation'
+          : canManageContent
+            ? 'content'
+            : 'moderation',
+      );
       setSelectedEditionId((current) => {
         const match = currentEditions.find((edition) => edition.id === current);
         return match?.id ?? currentEditions[0]?.id ?? '';
@@ -182,7 +255,7 @@ export default function AdminDashboard() {
     } finally {
       setBusy(false);
     }
-  }, [request, token]);
+  }, [learningFilter, reportFilter, request, token]);
 
   useEffect(() => {
     if (token) void loadDashboard();
@@ -240,7 +313,10 @@ export default function AdminDashboard() {
     setFailure('');
     try {
       const result = await request<{
-        accessToken: string;
+        accessToken?: string;
+        mfaRequired?: boolean;
+        mfaSetupRequired?: boolean;
+        challengeToken?: string;
         member: { id: string; email: string; displayName: string };
       }>(
         '/auth/login',
@@ -250,6 +326,19 @@ export default function AdminDashboard() {
         },
         null,
       );
+      if (result.mfaSetupRequired) {
+        setMfaSetupRequired(true);
+        setNotice('Set up an authenticator app to secure administrator access.');
+        return;
+      }
+      if (result.mfaRequired && result.challengeToken) {
+        setMfaChallenge(result.challengeToken);
+        setNotice('Enter the current code from your authenticator app.');
+        return;
+      }
+      if (!result.accessToken) {
+        throw new Error('The sign-in response did not include an access token.');
+      }
       setToken(result.accessToken);
       setMember({
         ...result.member,
@@ -259,6 +348,103 @@ export default function AdminDashboard() {
       setNotice(`Signed in as ${result.member.email}.`);
     } catch (error) {
       setFailure(error instanceof Error ? error.message : 'Unable to sign in.');
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  async function beginMfaEnrollment() {
+    setLoginBusy(true);
+    setFailure('');
+    setNotice('');
+    try {
+      const result = await request<{
+        challengeToken: string;
+        secret: string;
+        otpauthUri: string;
+        expiresAt: string;
+      }>(
+        '/auth/admin-mfa/enroll',
+        {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        },
+        null,
+      );
+      setEnrollmentChallenge(result.challengeToken);
+      setEnrollmentSecret(result.secret);
+      setNotice('Add this secret to your authenticator app, then verify a code.');
+    } catch (error) {
+      setFailure(
+        error instanceof Error ? error.message : 'Unable to start MFA setup.',
+      );
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  async function confirmMfaEnrollment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!enrollmentChallenge) return;
+    setLoginBusy(true);
+    setFailure('');
+    try {
+      await request(
+        '/auth/admin-mfa/confirm',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            challengeToken: enrollmentChallenge,
+            code: mfaCode,
+          }),
+        },
+        null,
+      );
+      setMfaSetupRequired(false);
+      setEnrollmentChallenge(null);
+      setEnrollmentSecret(null);
+      setMfaCode('');
+      setPassword('');
+      setNotice('MFA enabled. Sign in again to continue.');
+    } catch (error) {
+      setFailure(
+        error instanceof Error ? error.message : 'Unable to confirm MFA.',
+      );
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  async function verifyMfaLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!mfaChallenge) return;
+    setLoginBusy(true);
+    setFailure('');
+    try {
+      const result = await request<{
+        accessToken: string;
+        member: { id: string; email: string; displayName: string };
+      }>(
+        '/auth/admin-mfa/verify',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            challengeToken: mfaChallenge,
+            code: mfaCode,
+          }),
+        },
+        null,
+      );
+      setToken(result.accessToken);
+      setMember({ ...result.member, roles: [] });
+      setMfaChallenge(null);
+      setMfaCode('');
+      setPassword('');
+      setNotice(`Signed in as ${result.member.email}.`);
+    } catch (error) {
+      setFailure(
+        error instanceof Error ? error.message : 'Unable to verify MFA code.',
+      );
     } finally {
       setLoginBusy(false);
     }
@@ -461,42 +647,218 @@ export default function AdminDashboard() {
     }
   }
 
+  async function updateReportStatus(
+    reportId: string,
+    status: 'triaged' | 'investigating' | 'dismissed',
+  ) {
+    if (moderationReason.trim().length < 5) {
+      setFailure('Add a moderation reason of at least five characters.');
+      return;
+    }
+    setBusy(true);
+    setFailure('');
+    setNotice('');
+    try {
+      await request(`/community/moderation/reports/${reportId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, reason: moderationReason.trim() }),
+      });
+      setModerationReason('');
+      setNotice(`Report marked ${status}.`);
+      await loadDashboard();
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : 'Unable to update report.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyReportAction(
+    report: ModerationReport,
+    actionType: 'hide' | 'remove' | 'restore' | 'warn',
+  ) {
+    if (moderationReason.trim().length < 5) {
+      setFailure('Add a moderation reason of at least five characters.');
+      return;
+    }
+    if (
+      actionType === 'remove' &&
+      !window.confirm('Remove this reported content? This action is audited.')
+    ) {
+      return;
+    }
+    setBusy(true);
+    setFailure('');
+    setNotice('');
+    try {
+      await request(
+        `/community/moderation/reports/${report.id}/action`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            actionType,
+            reason: moderationReason.trim(),
+          }),
+        },
+      );
+      setModerationReason('');
+      setNotice(`Moderation action “${actionType}” applied.`);
+      await loadDashboard();
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : 'Unable to apply action.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function moderateLearning(
+    learningId: string,
+    actionType: 'publish' | 'hide' | 'remove' | 'restore',
+  ) {
+    if (moderationReason.trim().length < 5) {
+      setFailure('Add a moderation reason of at least five characters.');
+      return;
+    }
+    if (
+      actionType === 'remove' &&
+      !window.confirm('Remove this reflection? This action is audited.')
+    ) {
+      return;
+    }
+    setBusy(true);
+    setFailure('');
+    setNotice('');
+    try {
+      await request(
+        `/community/moderation/learnings/${learningId}/action`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            actionType,
+            reason: moderationReason.trim(),
+          }),
+        },
+      );
+      setModerationReason('');
+      setNotice(`Reflection ${actionType === 'publish' ? 'published' : actionType + 'd'}.`);
+      await loadDashboard();
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : 'Unable to moderate reflection.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!token) {
     return (
       <main className="login-shell">
         <section className="login-card">
           <div className="brand-mark">N</div>
           <p className="eyebrow">NEXT LEVEL DEVOTIONAL</p>
-          <h1>Welcome back.</h1>
+          <h1>
+            {mfaSetupRequired
+              ? 'Secure your administrator account.'
+              : mfaChallenge
+                ? 'Verify it’s you.'
+                : 'Welcome back.'}
+          </h1>
           <p className="muted">
-            Sign in with a verified administrator account to manage editions and store products.
+            {mfaSetupRequired
+              ? 'An authenticator app is required before administrator access is enabled.'
+              : mfaChallenge
+                ? 'Enter the current six-digit code from your authenticator app.'
+                : 'Sign in with a verified administrator account to manage editions and store products.'}
           </p>
           {failure && <p className="alert error" role="alert">{failure}</p>}
-          <form className="stack-form" onSubmit={handleLogin}>
-            <label>
-              Email address
-              <input
-                autoComplete="username"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Password
-              <input
-                autoComplete="current-password"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
-            </label>
-            <button className="button primary wide" disabled={loginBusy}>
-              {loginBusy ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
+          {mfaSetupRequired ? (
+            enrollmentChallenge ? (
+              <form className="stack-form" onSubmit={confirmMfaEnrollment}>
+                <p className="small">
+                  Enter this setup key in your authenticator app:
+                  <br />
+                  <strong>{enrollmentSecret}</strong>
+                </p>
+                <label>
+                  Six-digit authenticator code
+                  <input
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    pattern="[0-9]{6}"
+                    value={mfaCode}
+                    onChange={(event) =>
+                      setMfaCode(event.target.value.replace(/\D/g, ''))
+                    }
+                    required
+                  />
+                </label>
+                <button className="button primary wide" disabled={loginBusy}>
+                  {loginBusy ? 'Verifying…' : 'Enable MFA'}
+                </button>
+              </form>
+            ) : (
+              <div className="stack-form">
+                <p className="small muted">
+                  Sign-in verified. We’ll provide a one-time setup key for
+                  Google Authenticator, Microsoft Authenticator, or another
+                  TOTP-compatible app.
+                </p>
+                <button
+                  className="button primary wide"
+                  disabled={loginBusy}
+                  onClick={() => void beginMfaEnrollment()}
+                >
+                  {loginBusy ? 'Preparing setup…' : 'Set up authenticator'}
+                </button>
+              </div>
+            )
+          ) : mfaChallenge ? (
+            <form className="stack-form" onSubmit={verifyMfaLogin}>
+              <label>
+                Six-digit authenticator code
+                <input
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
+                  value={mfaCode}
+                  onChange={(event) =>
+                    setMfaCode(event.target.value.replace(/\D/g, ''))
+                  }
+                  required
+                />
+              </label>
+              <button className="button primary wide" disabled={loginBusy}>
+                {loginBusy ? 'Verifying…' : 'Verify and sign in'}
+              </button>
+            </form>
+          ) : (
+            <form className="stack-form" onSubmit={handleLogin}>
+              <label>
+                Email address
+                <input
+                  autoComplete="username"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  autoComplete="current-password"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                />
+              </label>
+              <button className="button primary wide" disabled={loginBusy}>
+                {loginBusy ? 'Signing in…' : 'Sign in'}
+              </button>
+            </form>
+          )}
           <p className="small muted">
             Access tokens stay in memory only and are cleared when you sign out or close this page.
           </p>
@@ -524,8 +886,29 @@ export default function AdminDashboard() {
       <div className="workspace">
         <aside className="sidebar">
           <p className="eyebrow">WORKSPACE</p>
-          <a className="nav-link active" href="#editorial">Editorial</a>
-          <a className="nav-link" href="#store-products">Store products</a>
+          {member?.roles.some((role) =>
+            ['content_admin', 'super_admin'].includes(role),
+          ) && (
+            <>
+              <button
+                className={`nav-link ${activeWorkspace === 'content' ? 'active' : ''}`}
+                onClick={() => setActiveWorkspace('content')}
+              >
+                Editorial
+              </button>
+              <a className="nav-link" href="#store-products">Store products</a>
+            </>
+          )}
+          {member?.roles.some((role) =>
+            ['moderator', 'super_admin'].includes(role),
+          ) && (
+            <button
+              className={`nav-link ${activeWorkspace === 'moderation' ? 'active' : ''}`}
+              onClick={() => setActiveWorkspace('moderation')}
+            >
+              Community moderation
+            </button>
+          )}
           <div className="sidebar-note">
             <span className="status-dot" />
             <span>Connected to<br /><strong>{API_URL}</strong></span>
@@ -535,9 +918,21 @@ export default function AdminDashboard() {
         <div className="content">
           <div className="page-heading">
             <div>
-              <p className="eyebrow">CONTENT OPERATIONS</p>
-              <h1>Editorial studio</h1>
-              <p className="muted">Prepare, schedule and publish 30-day devotional editions.</p>
+              <p className="eyebrow">
+                {activeWorkspace === 'content'
+                  ? 'CONTENT OPERATIONS'
+                  : 'COMMUNITY SAFETY'}
+              </p>
+              <h1>
+                {activeWorkspace === 'content'
+                  ? 'Editorial studio'
+                  : 'Moderation queue'}
+              </h1>
+              <p className="muted">
+                {activeWorkspace === 'content'
+                  ? 'Prepare, schedule and publish 30-day devotional editions.'
+                  : 'Review reports and member reflections. Every decision is recorded with your reason.'}
+              </p>
             </div>
             <button className="button secondary" onClick={() => void loadDashboard()} disabled={busy}>
               ↻ <span className="button-label">Refresh data</span>
@@ -547,6 +942,8 @@ export default function AdminDashboard() {
           {notice && <p className="alert success" role="status">{notice}</p>}
           {failure && <p className="alert error" role="alert">{failure}</p>}
 
+          {activeWorkspace === 'content' ? (
+            <>
           <section className="panel" id="editorial">
             <div className="section-heading">
               <div>
@@ -837,6 +1234,234 @@ export default function AdminDashboard() {
               </div>
             </div>
           </section>
+            </>
+          ) : (
+            <section className="panel moderation-panel">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">01 / MEMBER SAFETY</p>
+                  <h2>Reported content and accounts</h2>
+                </div>
+                <label>
+                  Filter reports
+                  <select
+                    value={reportFilter}
+                    onChange={(event) => setReportFilter(event.target.value)}
+                  >
+                    <option value="open">Open</option>
+                    <option value="triaged">Triaged</option>
+                    <option value="investigating">Investigating</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="dismissed">Dismissed</option>
+                  </select>
+                </label>
+              </div>
+              <label className="moderation-reason">
+                Audit reason for the next action
+                <textarea
+                  rows={2}
+                  maxLength={1000}
+                  value={moderationReason}
+                  onChange={(event) => setModerationReason(event.target.value)}
+                  placeholder="Explain the policy basis for this decision (at least five characters)."
+                />
+              </label>
+              {moderationReports.length === 0 ? (
+                <p className="empty-state">No reports match this filter.</p>
+              ) : (
+                <div className="moderation-list">
+                  {moderationReports.map((report) => (
+                    <article className="moderation-card" key={report.id}>
+                      <div className="section-heading">
+                        <div>
+                          <p className="eyebrow">
+                            {report.targetType} · {report.reasonCode.replaceAll('_', ' ')}
+                          </p>
+                          <h3>
+                            {report.targetContent.title ||
+                              report.targetContent.displayName ||
+                              `Reported ${report.targetType}`}
+                          </h3>
+                        </div>
+                        <span className={`badge ${report.status}`}>
+                          {report.status}
+                        </span>
+                      </div>
+                      <p className="small muted">
+                        Reported by {report.reporterDisplayName} ·{' '}
+                        {new Date(report.createdAt).toLocaleString()}
+                      </p>
+                      {report.targetContent.body ? (
+                        <blockquote>{report.targetContent.body}</blockquote>
+                      ) : null}
+                      {report.details ? (
+                        <p><strong>Reporter notes:</strong> {report.details}</p>
+                      ) : null}
+                      <div className="moderation-actions">
+                        {report.status === 'open' && (
+                          <button
+                            className="button secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              void updateReportStatus(report.id, 'triaged')
+                            }
+                          >
+                            Mark triaged
+                          </button>
+                        )}
+                        {!['resolved', 'dismissed'].includes(report.status) && (
+                          <>
+                            <button
+                              className="button secondary"
+                              disabled={busy}
+                              onClick={() =>
+                                void updateReportStatus(
+                                  report.id,
+                                  'investigating',
+                                )
+                              }
+                            >
+                              Investigate
+                            </button>
+                            <button
+                              className="button quiet"
+                              disabled={busy}
+                              onClick={() =>
+                                void updateReportStatus(report.id, 'dismissed')
+                              }
+                            >
+                              Dismiss
+                            </button>
+                            {report.targetType === 'user' ? (
+                              <button
+                                className="button primary"
+                                disabled={busy}
+                                onClick={() =>
+                                  void applyReportAction(report, 'warn')
+                                }
+                              >
+                                Warn account
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  className="button secondary"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void applyReportAction(report, 'hide')
+                                  }
+                                >
+                                  Hide content
+                                </button>
+                                <button
+                                  className="button primary"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void applyReportAction(report, 'remove')
+                                  }
+                                >
+                                  Remove content
+                                </button>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+
+              <div className="section-heading moderation-learning-heading">
+                <div>
+                  <p className="eyebrow">02 / REFLECTIONS</p>
+                  <h2>Member learning submissions</h2>
+                </div>
+                <label>
+                  Filter reflections
+                  <select
+                    value={learningFilter}
+                    onChange={(event) => setLearningFilter(event.target.value)}
+                  >
+                    <option value="pending_review">Pending review</option>
+                    <option value="published">Published</option>
+                    <option value="hidden">Hidden</option>
+                    <option value="removed">Removed</option>
+                  </select>
+                </label>
+              </div>
+              {moderationLearnings.length === 0 ? (
+                <p className="empty-state">No reflections match this filter.</p>
+              ) : (
+                <div className="moderation-list">
+                  {moderationLearnings.map((learning) => (
+                    <article className="moderation-card" key={learning.id}>
+                      <div className="section-heading">
+                        <div>
+                          <p className="eyebrow">
+                            {learning.authorDisplayName} · day reflection
+                          </p>
+                          <h3>{learning.title}</h3>
+                        </div>
+                        <span className={`badge ${learning.status}`}>
+                          {learning.status.replace('_', ' ')}
+                        </span>
+                      </div>
+                      <p>{learning.body}</p>
+                      <div className="moderation-actions">
+                        {learning.status !== 'published' && (
+                          <button
+                            className="button primary"
+                            disabled={busy}
+                            onClick={() =>
+                              void moderateLearning(learning.id, 'publish')
+                            }
+                          >
+                            Publish
+                          </button>
+                        )}
+                        {learning.status !== 'hidden' &&
+                          learning.status !== 'removed' && (
+                            <button
+                              className="button secondary"
+                              disabled={busy}
+                              onClick={() =>
+                                void moderateLearning(learning.id, 'hide')
+                              }
+                            >
+                              Hide
+                            </button>
+                          )}
+                        {learning.status !== 'removed' && (
+                          <button
+                            className="button quiet"
+                            disabled={busy}
+                            onClick={() =>
+                              void moderateLearning(learning.id, 'remove')
+                            }
+                          >
+                            Remove
+                          </button>
+                        )}
+                        {(learning.status === 'hidden' ||
+                          learning.status === 'removed') && (
+                          <button
+                            className="button secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              void moderateLearning(learning.id, 'restore')
+                            }
+                          >
+                            Restore
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
           <footer className="footer-note">NLD STUDIO <span>·</span> Content and commerce operations</footer>
         </div>
       </div>

@@ -333,11 +333,17 @@ select:disabled {
   display: flex;
   min-height: 39px;
   align-items: center;
+  width: 100%;
   border-radius: 7px;
+  border: 0;
+  background: transparent;
   padding: 0 13px;
   color: #5e6e64;
   font-size: 12px;
   font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .nav-link:hover,
@@ -433,6 +439,72 @@ select:disabled {
 
 .section-heading > div > .eyebrow {
   margin-bottom: 6px;
+}
+
+.moderation-panel select {
+  min-width: 150px;
+}
+
+.moderation-reason {
+  display: grid;
+  gap: 7px;
+  margin: 4px 0 18px;
+  color: var(--green-dark);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.moderation-list {
+  display: grid;
+  gap: 12px;
+}
+
+.moderation-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fbfcfb;
+  padding: 16px;
+}
+
+.moderation-card h3 {
+  margin: 0 0 5px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.moderation-card p {
+  overflow-wrap: anywhere;
+}
+
+.moderation-card blockquote {
+  margin: 12px 0;
+  border-left: 3px solid var(--gold);
+  background: #f5f7f5;
+  padding: 10px 13px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.moderation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.moderation-actions .button {
+  min-height: 35px;
+  padding: 7px 11px;
+  font-size: 11px;
+}
+
+.moderation-learning-heading {
+  margin-top: 32px;
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
 }
 
 .count-pill {
