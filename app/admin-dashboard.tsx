@@ -25,6 +25,7 @@ type Day = {
   title: string;
   scriptureReference: string | null;
   bodyDocument: Record<string, unknown> | null;
+  youtubeUrl: string | null;
   prayer: string | null;
   reflectionPrompt: string | null;
   releaseAt: string | null;
@@ -78,6 +79,7 @@ type DayForm = {
   title: string;
   scriptureReference: string;
   bodyDocument: string;
+  youtubeUrl: string;
   prayer: string;
   reflectionPrompt: string;
   releaseAt: string;
@@ -104,6 +106,7 @@ function emptyDay(): DayForm {
     title: '',
     scriptureReference: '',
     bodyDocument: '{\n  "paragraphs": [""]\n}',
+    youtubeUrl: '',
     prayer: '',
     reflectionPrompt: '',
     releaseAt: '',
@@ -295,6 +298,7 @@ export default function AdminDashboard() {
             title: savedDay.title,
             scriptureReference: savedDay.scriptureReference ?? '',
             bodyDocument: JSON.stringify(savedDay.bodyDocument ?? {}, null, 2),
+            youtubeUrl: savedDay.youtubeUrl ?? '',
             prayer: savedDay.prayer ?? '',
             reflectionPrompt: savedDay.reflectionPrompt ?? '',
             releaseAt: localDateTime(savedDay.releaseAt),
@@ -525,6 +529,7 @@ export default function AdminDashboard() {
             title: dayForm.title,
             scriptureReference: dayForm.scriptureReference || null,
             bodyDocument,
+            youtubeUrl: dayForm.youtubeUrl.trim() || null,
             prayer: dayForm.prayer || null,
             reflectionPrompt: dayForm.reflectionPrompt || null,
             releaseAt: dayForm.releaseAt
@@ -1119,6 +1124,23 @@ export default function AdminDashboard() {
                         disabled={detail.status !== 'draft'}
                         placeholder="e.g. Psalm 23:1–6"
                       />
+                    </label>
+                    <label className="span-two">
+                      YouTube video link <span className="optional">Optional</span>
+                      <input
+                        type="url"
+                        inputMode="url"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        value={dayForm.youtubeUrl}
+                        onChange={(event) => setDayForm({ ...dayForm, youtubeUrl: event.target.value })}
+                        maxLength={2048}
+                        disabled={detail.status !== 'draft'}
+                        placeholder="https://www.youtube.com/watch?v=…"
+                      />
+                      <span className="optional">
+                        Opens in the YouTube app when available, otherwise in your browser.
+                      </span>
                     </label>
                     <label>
                       Release at <span className="optional">Optional</span>
