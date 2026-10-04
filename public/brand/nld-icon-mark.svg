@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="NXT LEVEL app icon">
+  <rect width="1024" height="1024" rx="220" fill="#0B1F3B"/>
+  <path d="M180 715V300h132l250 415H430L312 515v200z" fill="#F8F5ED"/>
+  <path d="M312 300h130l145 241v174H522z" fill="#F8F5ED"/>
+  <rect x="565" y="300" width="275" height="92" rx="7" fill="#EF2D3D"/>
+  <rect x="565" y="466" width="235" height="92" rx="7" fill="#F8F5ED"/>
+  <rect x="565" y="632" width="275" height="92" rx="7" fill="#EF2D3D"/>
+</svg>

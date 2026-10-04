@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
@@ -753,7 +754,14 @@ export default function AdminDashboard() {
     return (
       <main className="login-shell">
         <section className="login-card">
-          <div className="brand-mark">N</div>
+          <Image
+            className="brand-mark"
+            src="/brand/nld-icon-mark.svg"
+            alt="NXT LEVEL"
+            width={46}
+            height={46}
+            priority
+          />
           <p className="eyebrow">NEXT LEVEL DEVOTIONAL</p>
           <h1>
             {mfaSetupRequired
@@ -871,7 +879,13 @@ export default function AdminDashboard() {
     <main className="app-shell">
       <header className="topbar">
         <a className="wordmark" href="/" aria-label="NLD Admin home">
-          <span className="brand-mark small-mark">N</span>
+          <Image
+            className="brand-mark small-mark"
+            src="/brand/nld-icon-mark.svg"
+            alt=""
+            width={34}
+            height={34}
+          />
           <span>NLD <span className="wordmark-light">STUDIO</span></span>
         </a>
         <div className="account">
