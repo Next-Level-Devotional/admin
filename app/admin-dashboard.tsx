@@ -26,6 +26,8 @@ type Day = {
   scriptureReference: string | null;
   bodyDocument: Record<string, unknown> | null;
   youtubeUrl: string | null;
+  imageUrl: string | null;
+  videoUrl: string | null;
   prayer: string | null;
   reflectionPrompt: string | null;
   releaseAt: string | null;
@@ -80,6 +82,8 @@ type DayForm = {
   scriptureReference: string;
   bodyDocument: string;
   youtubeUrl: string;
+  imageUrl: string;
+  videoUrl: string;
   prayer: string;
   reflectionPrompt: string;
   releaseAt: string;
@@ -107,6 +111,8 @@ function emptyDay(): DayForm {
     scriptureReference: '',
     bodyDocument: '{\n  "paragraphs": [""]\n}',
     youtubeUrl: '',
+    imageUrl: '',
+    videoUrl: '',
     prayer: '',
     reflectionPrompt: '',
     releaseAt: '',
@@ -127,6 +133,9 @@ export default function AdminDashboard() {
   const [enrollmentSecret, setEnrollmentSecret] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState<'image' | 'video' | null>(
+    null,
+  );
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
   const [editions, setEditions] = useState<Edition[]>([]);
@@ -170,7 +179,9 @@ export default function AdminDashboard() {
       const response = await fetch(`${API_URL}${path}`, {
         ...options,
         headers: {
-          ...(options.body ? { 'content-type': 'application/json' } : {}),
+          ...(options.body && !(options.body instanceof FormData)
+            ? { 'content-type': 'application/json' }
+            : {}),
           ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
           ...options.headers,
         },
@@ -299,6 +310,8 @@ export default function AdminDashboard() {
             scriptureReference: savedDay.scriptureReference ?? '',
             bodyDocument: JSON.stringify(savedDay.bodyDocument ?? {}, null, 2),
             youtubeUrl: savedDay.youtubeUrl ?? '',
+            imageUrl: savedDay.imageUrl ?? '',
+            videoUrl: savedDay.videoUrl ?? '',
             prayer: savedDay.prayer ?? '',
             reflectionPrompt: savedDay.reflectionPrompt ?? '',
             releaseAt: localDateTime(savedDay.releaseAt),
@@ -506,6 +519,36 @@ export default function AdminDashboard() {
     }
   }
 
+  async function uploadDayMedia(kind: 'image' | 'video', file?: File) {
+    if (!file || !detail || detail.status !== 'draft') return;
+    setUploadingMedia(kind);
+    setFailure('');
+    setNotice('');
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const uploaded = await request<{ secureUrl: string }>('/admin/media/upload', {
+        method: 'POST',
+        body: form,
+      });
+      setDayForm((current) => ({
+        ...current,
+        ...(kind === 'image'
+          ? { imageUrl: uploaded.secureUrl }
+          : { videoUrl: uploaded.secureUrl }),
+      }));
+      setNotice(
+        `${kind === 'image' ? 'Image' : 'Video'} uploaded. Save the day to keep it.`,
+      );
+    } catch (error) {
+      setFailure(
+        error instanceof Error ? error.message : 'Unable to upload this file.',
+      );
+    } finally {
+      setUploadingMedia(null);
+    }
+  }
+
   async function saveDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!detail || !selectedEdition || selectedEdition.status !== 'draft') return;
@@ -530,6 +573,8 @@ export default function AdminDashboard() {
             scriptureReference: dayForm.scriptureReference || null,
             bodyDocument,
             youtubeUrl: dayForm.youtubeUrl.trim() || null,
+            imageUrl: dayForm.imageUrl.trim() || null,
+            videoUrl: dayForm.videoUrl.trim() || null,
             prayer: dayForm.prayer || null,
             reflectionPrompt: dayForm.reflectionPrompt || null,
             releaseAt: dayForm.releaseAt
@@ -1141,6 +1186,78 @@ export default function AdminDashboard() {
                       <span className="optional">
                         Opens in the YouTube app when available, otherwise in your browser.
                       </span>
+                    </label>
+                    <label className="span-two">
+                      Cover image <span className="optional">Optional</span>
+                      <input
+                        type="url"
+                        inputMode="url"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        value={dayForm.imageUrl}
+                        onChange={(event) => setDayForm({ ...dayForm, imageUrl: event.target.value })}
+                        maxLength={2048}
+                        disabled={detail.status !== 'draft'}
+                        placeholder="https://res.cloudinary.com/…"
+                      />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={detail.status !== 'draft' || uploadingMedia !== null}
+                        onChange={(event) => {
+                          void uploadDayMedia('image', event.target.files?.[0]);
+                          event.target.value = '';
+                        }}
+                      />
+                      <span className="optional">
+                        {uploadingMedia === 'image'
+                          ? 'Uploading image…'
+                          : 'Upload an image to Cloudinary or paste an HTTPS image URL.'}
+                      </span>
+                      {dayForm.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          className="media-preview"
+                          src={dayForm.imageUrl}
+                          alt="Devotional day cover preview"
+                        />
+                      ) : null}
+                    </label>
+                    <label className="span-two">
+                      Devotional video <span className="optional">Optional</span>
+                      <input
+                        type="url"
+                        inputMode="url"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        value={dayForm.videoUrl}
+                        onChange={(event) => setDayForm({ ...dayForm, videoUrl: event.target.value })}
+                        maxLength={2048}
+                        disabled={detail.status !== 'draft'}
+                        placeholder="https://res.cloudinary.com/…"
+                      />
+                      <input
+                        type="file"
+                        accept="video/*"
+                        disabled={detail.status !== 'draft' || uploadingMedia !== null}
+                        onChange={(event) => {
+                          void uploadDayMedia('video', event.target.files?.[0]);
+                          event.target.value = '';
+                        }}
+                      />
+                      <span className="optional">
+                        {uploadingMedia === 'video'
+                          ? 'Uploading video…'
+                          : 'Upload a video to Cloudinary or paste an HTTPS video URL.'}
+                      </span>
+                      {dayForm.videoUrl ? (
+                        <video
+                          className="media-preview"
+                          src={dayForm.videoUrl}
+                          controls
+                          preload="metadata"
+                        />
+                      ) : null}
                     </label>
                     <label>
                       Release at <span className="optional">Optional</span>
