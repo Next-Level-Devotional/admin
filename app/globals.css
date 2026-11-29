@@ -1033,6 +1033,10 @@ td code {
   box-shadow: 0 24px 80px rgba(11, 31, 59, .07);
 }
 
+.policy-card > .brand-mark {
+  margin-bottom: 18px;
+}
+
 .policy-card h1 {
   margin-bottom: 10px;
   font-size: 32px;

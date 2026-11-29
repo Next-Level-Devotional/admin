@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
@@ -12,6 +13,14 @@ export default function PrivacyPage() {
   return (
     <main className="policy-shell">
       <article className="policy-card">
+        <Image
+          className="brand-mark"
+          src="/brand/nld-icon-mark.svg"
+          alt="NXT LEVEL"
+          width={46}
+          height={46}
+          priority
+        />
         <p className="eyebrow">NEXT LEVEL DEVOTIONAL</p>
         <h1>Privacy Policy</h1>
         <p className="muted">Effective 29 November 2026</p>
