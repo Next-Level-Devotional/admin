@@ -1,16 +1,39 @@
 import { NextResponse } from 'next/server';
 
-const API_URL = (
-  process.env.API_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:3000'
-).replace(/\/$/, '');
+const configuredApiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL;
+const API_URL = configuredApiUrl ? configuredApiUrl.replace(/\/$/, '') : '';
 
 const attempts = new Map<string, number[]>();
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_KEYS = 10_000;
+const BACKEND_TIMEOUT_MS = 10_000;
+let lastPruneAt = 0;
+
+function pruneAttempts(now: number) {
+  for (const [key, times] of attempts) {
+    const recent = times.filter((at) => now - at < RATE_LIMIT_WINDOW_MS);
+    if (recent.length === 0) attempts.delete(key);
+    else attempts.set(key, recent);
+  }
+  while (attempts.size > RATE_LIMIT_MAX_KEYS) {
+    const oldestKey = attempts.keys().next().value;
+    if (oldestKey === undefined) break;
+    attempts.delete(oldestKey);
+  }
+}
 
 function isRateLimited(key: string) {
   const now = Date.now();
-  const recent = (attempts.get(key) ?? []).filter((at) => now - at < 60_000);
+  if (
+    now - lastPruneAt >= RATE_LIMIT_WINDOW_MS ||
+    attempts.size >= RATE_LIMIT_MAX_KEYS
+  ) {
+    pruneAttempts(now);
+    lastPruneAt = now;
+  }
+  const recent = (attempts.get(key) ?? []).filter(
+    (at) => now - at < RATE_LIMIT_WINDOW_MS,
+  );
   if (recent.length >= 5) {
     attempts.set(key, recent);
     return true;
@@ -18,6 +41,16 @@ function isRateLimited(key: string) {
   recent.push(now);
   attempts.set(key, recent);
   return false;
+}
+
+async function fetchBackend(url: string, init: RequestInit) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BACKEND_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function readJson(response: Response) {
@@ -35,7 +68,7 @@ async function readJson(response: Response) {
 
 async function revokeSession(accessToken: string) {
   try {
-    await fetch(`${API_URL}/auth/logout`, {
+    await fetchBackend(`${API_URL}/auth/logout`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -47,6 +80,13 @@ async function revokeSession(accessToken: string) {
 }
 
 export async function POST(request: Request) {
+  if (!API_URL) {
+    return NextResponse.json(
+      { message: 'Account deletion is not configured right now. Please try again later.' },
+      { status: 500 },
+    );
+  }
+
   let payload: unknown;
   try {
     payload = await request.json();
@@ -78,7 +118,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const loginResponse = await fetch(`${API_URL}/auth/login`, {
+    const loginResponse = await fetchBackend(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -115,7 +155,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const deleteResponse = await fetch(`${API_URL}/me/account`, {
+    const deleteResponse = await fetchBackend(`${API_URL}/me/account`, {
       method: 'DELETE',
       headers: {
         'content-type': 'application/json',
