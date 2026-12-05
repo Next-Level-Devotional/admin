@@ -47,7 +47,7 @@ type StoreProduct = {
 type ModerationReport = {
   id: string;
   reporterDisplayName: string;
-  targetType: 'question' | 'answer' | 'learning' | 'user';
+  targetType: 'question' | 'answer' | 'learning' | 'learning_comment' | 'user';
   targetId: string;
   reasonCode: string;
   details: string | null;
