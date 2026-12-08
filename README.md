@@ -62,7 +62,18 @@ npx next dev -p 3001
 
 Sign in with your admin account. The first time, the dashboard asks you to add
 an authenticator app (Google Authenticator, 1Password and similar) and enter a
-6-digit code. After that, it asks for a code at every sign-in.
+6-digit code. It then shows **10 recovery codes once**: copy or download them
+and keep them somewhere safe. After that, it asks for a code at every sign-in.
+
+If you lose your authenticator, choose **"Lost your authenticator? Use a
+recovery code"** at the code step. Each code works once, and you get an email
+whenever one is used. To see how many you have left, or to replace them
+(for example after using a few), open **Recovery codes** in the sidebar.
+Replacing them needs a current authenticator code, and the old codes stop
+working.
+
+After 10 failed attempts (wrong password or wrong codes) the account is
+locked for 15 minutes. Resetting the password unlocks it.
 
 You stay signed in across reloads and tabs for up to 12 hours after entering
 your code. How the session works:
@@ -107,8 +118,16 @@ On the backend, set `CORS_ORIGINS` to the dashboard's URL, for example
 `https://nextleveldevotional.netlify.app`. In production the API refuses
 dashboard sign-in from any origin not on that list.
 
-Every page is served with security headers (`next.config.mjs`), including
-`frame-ancestors 'none'`, HSTS and `nosniff`.
+Every page is served with security headers. `next.config.mjs` sets HSTS,
+`X-Frame-Options`, `nosniff` and the referrer and permissions policies.
+`middleware.ts` sets a per-request Content-Security-Policy: scripts only run
+if they carry that request's nonce, which Next.js adds to its own scripts, so
+injected scripts are blocked. Because of the nonce, pages render per request
+instead of being pre-built.
+
+If you add a third-party script, analytics, font CDN or embed (such as a
+YouTube player), add its origin to the matching directive in `middleware.ts`,
+or the browser will block it.
 
 ## Troubleshooting
 

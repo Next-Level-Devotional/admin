@@ -154,6 +154,17 @@ export default function AdminDashboard() {
   );
   const [enrollmentSecret, setEnrollmentSecret] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+  const [recoveryCodeInput, setRecoveryCodeInput] = useState('');
+  // Freshly issued codes, shown once after enrollment or regeneration.
+  const [issuedRecoveryCodes, setIssuedRecoveryCodes] = useState<
+    string[] | null
+  >(null);
+  const [recoveryPanelOpen, setRecoveryPanelOpen] = useState(false);
+  const [recoveryRemaining, setRecoveryRemaining] = useState<number | null>(
+    null,
+  );
+  const [regenerateCode, setRegenerateCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState<'image' | 'video' | null>(
     null,
@@ -492,7 +503,7 @@ export default function AdminDashboard() {
     setLoginBusy(true);
     setFailure('');
     try {
-      await request(
+      const confirmed = await request<{ recoveryCodes: string[] }>(
         '/auth/admin-mfa/confirm',
         {
           method: 'POST',
@@ -508,7 +519,8 @@ export default function AdminDashboard() {
       setEnrollmentSecret(null);
       setMfaCode('');
       setPassword('');
-      setNotice('MFA enabled. Sign in again to continue.');
+      setIssuedRecoveryCodes(confirmed.recoveryCodes);
+      setNotice('MFA enabled. Save your recovery codes, then sign in again.');
     } catch (error) {
       setFailure(
         error instanceof Error ? error.message : 'Unable to confirm MFA.',
@@ -524,14 +536,17 @@ export default function AdminDashboard() {
     setLoginBusy(true);
     setFailure('');
     try {
-      const result = await request<TokenResponse>(
+      const result = await request<
+        TokenResponse & { recoveryCodesRemaining?: number }
+      >(
         '/auth/admin-mfa/verify',
         {
           method: 'POST',
-          body: JSON.stringify({
-            challengeToken: mfaChallenge,
-            code: mfaCode,
-          }),
+          body: JSON.stringify(
+            useRecoveryCode
+              ? { challengeToken: mfaChallenge, recoveryCode: recoveryCodeInput }
+              : { challengeToken: mfaChallenge, code: mfaCode },
+          ),
         },
         null,
       );
@@ -539,14 +554,62 @@ export default function AdminDashboard() {
       setMember({ ...result.member, roles: [] });
       setMfaChallenge(null);
       setMfaCode('');
+      setRecoveryCodeInput('');
+      setUseRecoveryCode(false);
       setPassword('');
-      setNotice(`Signed in as ${result.member.email}.`);
+      if (result.recoveryCodesRemaining !== undefined) {
+        setRecoveryRemaining(result.recoveryCodesRemaining);
+        setRecoveryPanelOpen(true);
+        setNotice(
+          `Signed in with a recovery code. ${result.recoveryCodesRemaining} left. Generate new codes if you are running low.`,
+        );
+      } else {
+        setNotice(`Signed in as ${result.member.email}.`);
+      }
     } catch (error) {
       setFailure(
         error instanceof Error ? error.message : 'Unable to verify MFA code.',
       );
     } finally {
       setLoginBusy(false);
+    }
+  }
+
+  async function openRecoveryPanel() {
+    setRecoveryPanelOpen(true);
+    setFailure('');
+    try {
+      const status = await request<{ remaining: number }>(
+        '/auth/admin-mfa/recovery-codes',
+      );
+      setRecoveryRemaining(status.remaining);
+    } catch (error) {
+      setFailure(
+        error instanceof Error ? error.message : 'Unable to load recovery codes.',
+      );
+    }
+  }
+
+  async function regenerateRecoveryCodes(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setFailure('');
+    setNotice('');
+    try {
+      const result = await request<{ recoveryCodes: string[] }>(
+        '/auth/admin-mfa/recovery-codes',
+        { method: 'POST', body: JSON.stringify({ code: regenerateCode }) },
+      );
+      setIssuedRecoveryCodes(result.recoveryCodes);
+      setRecoveryRemaining(result.recoveryCodes.length);
+      setRegenerateCode('');
+      setNotice('New recovery codes generated. Your old codes no longer work.');
+    } catch (error) {
+      setFailure(
+        error instanceof Error ? error.message : 'Unable to generate recovery codes.',
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -567,6 +630,9 @@ export default function AdminDashboard() {
     setEditions([]);
     setProducts([]);
     setDetail(null);
+    setIssuedRecoveryCodes(null);
+    setRecoveryPanelOpen(false);
+    setRecoveryRemaining(null);
     setNotice('Signed out.');
   }
 
@@ -914,7 +980,17 @@ export default function AdminDashboard() {
                 : 'Sign in with a verified administrator account to manage editions and store products.'}
           </p>
           {failure && <p className="alert error" role="alert">{failure}</p>}
-          {mfaSetupRequired ? (
+          {issuedRecoveryCodes ? (
+            <div className="stack-form">
+              <RecoveryCodeList codes={issuedRecoveryCodes} />
+              <button
+                className="button primary wide"
+                onClick={() => setIssuedRecoveryCodes(null)}
+              >
+                I’ve saved my codes
+              </button>
+            </div>
+          ) : mfaSetupRequired ? (
             enrollmentChallenge ? (
               <form className="stack-form" onSubmit={confirmMfaEnrollment}>
                 <p className="small">
@@ -958,22 +1034,50 @@ export default function AdminDashboard() {
             )
           ) : mfaChallenge ? (
             <form className="stack-form" onSubmit={verifyMfaLogin}>
-              <label>
-                Six-digit authenticator code
-                <input
-                  autoComplete="one-time-code"
-                  inputMode="numeric"
-                  maxLength={6}
-                  pattern="[0-9]{6}"
-                  value={mfaCode}
-                  onChange={(event) =>
-                    setMfaCode(event.target.value.replace(/\D/g, ''))
-                  }
-                  required
-                />
-              </label>
+              {useRecoveryCode ? (
+                <label>
+                  Recovery code
+                  <input
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    placeholder="XXXXX-XXXXX"
+                    maxLength={20}
+                    value={recoveryCodeInput}
+                    onChange={(event) => setRecoveryCodeInput(event.target.value)}
+                    required
+                  />
+                </label>
+              ) : (
+                <label>
+                  Six-digit authenticator code
+                  <input
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    pattern="[0-9]{6}"
+                    value={mfaCode}
+                    onChange={(event) =>
+                      setMfaCode(event.target.value.replace(/\D/g, ''))
+                    }
+                    required
+                  />
+                </label>
+              )}
               <button className="button primary wide" disabled={loginBusy}>
                 {loginBusy ? 'Verifying…' : 'Verify and sign in'}
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setUseRecoveryCode((current) => !current);
+                  setFailure('');
+                }}
+              >
+                {useRecoveryCode
+                  ? 'Use my authenticator app instead'
+                  : 'Lost your authenticator? Use a recovery code'}
               </button>
             </form>
           ) : (
@@ -1056,6 +1160,12 @@ export default function AdminDashboard() {
               Community moderation
             </button>
           )}
+          <button
+            className={`nav-link ${recoveryPanelOpen ? 'active' : ''}`}
+            onClick={() => void openRecoveryPanel()}
+          >
+            Recovery codes
+          </button>
           <div className="sidebar-note">
             <span className="status-dot" />
             <span>Connected to<br /><strong>{API_DISPLAY_URL}</strong></span>
@@ -1088,6 +1198,64 @@ export default function AdminDashboard() {
 
           {notice && <p className="alert success" role="status">{notice}</p>}
           {failure && <p className="alert error" role="alert">{failure}</p>}
+
+          {recoveryPanelOpen && (
+            <section className="panel" id="recovery-codes">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">ACCOUNT SECURITY</p>
+                  <h2>MFA recovery codes</h2>
+                </div>
+                {recoveryRemaining !== null && (
+                  <span className="count-pill">{recoveryRemaining} left</span>
+                )}
+              </div>
+              <p className="muted">
+                Each code signs you in once if you lose your authenticator app.
+                Generating new codes invalidates the old ones.
+              </p>
+              {issuedRecoveryCodes ? (
+                <div className="stack-form">
+                  <RecoveryCodeList codes={issuedRecoveryCodes} />
+                  <button
+                    className="button primary"
+                    onClick={() => setIssuedRecoveryCodes(null)}
+                  >
+                    I’ve saved my codes
+                  </button>
+                </div>
+              ) : (
+                <form className="stack-form" onSubmit={regenerateRecoveryCodes}>
+                  <label>
+                    Current authenticator code
+                    <input
+                      autoComplete="one-time-code"
+                      inputMode="numeric"
+                      maxLength={6}
+                      pattern="[0-9]{6}"
+                      value={regenerateCode}
+                      onChange={(event) =>
+                        setRegenerateCode(event.target.value.replace(/\D/g, ''))
+                      }
+                      required
+                    />
+                  </label>
+                  <div>
+                    <button className="button primary" disabled={busy}>
+                      Generate new codes
+                    </button>{' '}
+                    <button
+                      type="button"
+                      className="button quiet"
+                      onClick={() => setRecoveryPanelOpen(false)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </form>
+              )}
+            </section>
+          )}
 
           {activeWorkspace === 'content' ? (
             <>
@@ -1702,5 +1870,39 @@ export default function AdminDashboard() {
         </div>
       </div>
     </main>
+  );
+}
+
+/** Shows freshly issued recovery codes once, with copy and download. */
+function RecoveryCodeList({ codes }: { codes: string[] }) {
+  const [copied, setCopied] = useState(false);
+  const text = codes.join('\n');
+  return (
+    <div className="stack-form">
+      <p className="small">
+        <strong>Save these recovery codes somewhere safe.</strong> Each one
+        signs you in once if you lose your authenticator app. They won’t be
+        shown again.
+      </p>
+      <pre className="recovery-codes">{text}</pre>
+      <div>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => {
+            void navigator.clipboard.writeText(text).then(() => setCopied(true));
+          }}
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </button>{' '}
+        <a
+          className="button secondary"
+          download="nld-recovery-codes.txt"
+          href={`data:text/plain;charset=utf-8,${encodeURIComponent(text + '\n')}`}
+        >
+          Download
+        </a>
+      </div>
+    </div>
   );
 }
