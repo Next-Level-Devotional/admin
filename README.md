@@ -31,16 +31,18 @@ npm run db:up && npm run start:dev
 
 ### 3. (Optional) Configure environment
 
-With no configuration, the dashboard calls `http://localhost:3000`. To use a
-different API, create `.env.local` (it is gitignored):
+The browser never calls the API directly. It calls this site's own
+`/backend/*` path, and Next.js forwards those requests to the API (see
+`next.config.mjs`). With no configuration the target is `http://localhost:3000`.
+To change it, create `.env.local` (it is gitignored):
 
 ```bash
-NEXT_PUBLIC_API_URL=http://localhost:3000
-NEXT_PUBLIC_SUPPORT_EMAIL=support@example.com   # shown on /privacy
+API_URL=http://localhost:3000                  # where /backend/* is forwarded
+NEXT_PUBLIC_SUPPORT_EMAIL=support@example.com  # shown on /privacy
 ```
 
-`NEXT_PUBLIC_*` values are compiled in at build time. Restart `npm run dev`
-after you change them.
+These values are read at build time. Restart `npm run dev` after you change
+them.
 
 ### 4. Start the dashboard
 
@@ -60,11 +62,18 @@ npx next dev -p 3001
 
 Sign in with your admin account. The first time, the dashboard asks you to add
 an authenticator app (Google Authenticator, 1Password and similar) and enter a
-6-digit code. After that, it asks for a code at every sign-in. MFA sessions last
-up to 12 hours.
+6-digit code. After that, it asks for a code at every sign-in.
 
-Access tokens are kept only in memory, so reloading the page signs you out. This
-is intentional.
+You stay signed in across reloads and tabs for up to 12 hours after entering
+your code. How the session works:
+
+- The short-lived access token (15 minutes) is held in memory and renewed
+  automatically before it expires.
+- The refresh token is an `HttpOnly`, `SameSite=Strict` cookie. Page scripts
+  can't read it, and other sites can't send it.
+- Because requests go through `/backend` on this site, the cookie is
+  first-party, so browsers that block third-party cookies (Safari) still work.
+- Signing out revokes the session on the API and deletes the cookie.
 
 ## Pages
 
@@ -90,19 +99,24 @@ The dashboard deploys to **Netlify** using `netlify.toml`. Netlify runs
 
 In the Netlify site settings, set these environment variables:
 
-- `NEXT_PUBLIC_API_URL`: the production API, for example `https://nld-backend-vwo7.onrender.com`
+- `API_URL`: the production API, for example `https://nld-backend-vwo7.onrender.com`
+  (`NEXT_PUBLIC_API_URL` also works). Redeploy after changing it.
 - `NEXT_PUBLIC_SUPPORT_EMAIL`: the support address shown on `/privacy`
 
-On the backend, add the dashboard's Netlify URL to `CORS_ORIGINS`, or the
-browser will block its API calls.
+On the backend, set `CORS_ORIGINS` to the dashboard's URL, for example
+`https://nextleveldevotional.netlify.app`. In production the API refuses
+dashboard sign-in from any origin not on that list.
+
+Every page is served with security headers (`next.config.mjs`), including
+`frame-ancestors 'none'`, HSTS and `nosniff`.
 
 ## Troubleshooting
 
-- **"Failed to fetch" on sign-in:** the backend isn't running, or
-  `NEXT_PUBLIC_API_URL` is wrong. The dashboard sidebar shows which API it is
-  connected to.
-- **CORS error in the console:** the backend's `CORS_ORIGINS` doesn't include
-  this site's origin. Leave it empty locally.
+- **Sign-in fails with a 5xx or "Failed to fetch":** the backend isn't running,
+  or `API_URL` is wrong.
+- **"Request origin is not allowed" or "Browser sessions are not configured":**
+  the backend's `CORS_ORIGINS` doesn't include this site's origin. Leave it
+  empty locally.
 - **Signed in but every request is rejected:** the account has no admin role,
   or MFA isn't complete. See the backend README.
 - **Old API URL after you change `.env.local`:** restart `npm run dev`.

@@ -1,11 +1,31 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Image from 'next/image';
 
-const API_URL = (
+// Requests go through this site's own `/backend` path, which next.config.mjs
+// proxies to the API. Keeping them same-origin lets the session's refresh
+// token live in an HttpOnly, SameSite=Strict cookie that scripts cannot read.
+const API_BASE = '/backend';
+const API_DISPLAY_URL = (
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
 ).replace(/\/$/, '');
+// Tells the API to use the refresh cookie instead of returning the token.
+const CLIENT_HEADERS = { 'x-nld-client': 'web' } as const;
+// Renew the 15-minute access token a minute before it expires.
+const ACCESS_TOKEN_RENEW_MS = 14 * 60 * 1000;
+
+type TokenResponse = {
+  accessToken: string;
+  member: { id: string; email: string; displayName: string };
+};
 
 type Edition = {
   id: string;
@@ -121,6 +141,8 @@ function emptyDay(): DayForm {
 
 export default function AdminDashboard() {
   const [token, setToken] = useState<string | null>(null);
+  const [restoringSession, setRestoringSession] = useState(true);
+  const refreshInFlight = useRef<Promise<string | null> | null>(null);
   const [member, setMember] = useState<Member | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -170,29 +192,68 @@ export default function AdminDashboard() {
     productIdentifier: '',
   });
 
+  /**
+   * Exchanges the refresh cookie for a new access token. Concurrent callers
+   * share one request, because each refresh rotates the cookie and a second
+   * use of the old one would be treated as token theft.
+   */
+  const refreshSession = useCallback((): Promise<string | null> => {
+    if (!refreshInFlight.current) {
+      refreshInFlight.current = (async () => {
+        try {
+          const response = await fetch(`${API_BASE}/auth/refresh`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json', ...CLIENT_HEADERS },
+            body: '{}',
+          });
+          if (!response.ok) return null;
+          const data = (await response.json()) as TokenResponse;
+          setToken(data.accessToken);
+          return data.accessToken;
+        } catch {
+          return null;
+        } finally {
+          refreshInFlight.current = null;
+        }
+      })();
+    }
+    return refreshInFlight.current;
+  }, []);
+
   const request = useCallback(
     async <T,>(
       path: string,
       options: RequestInit = {},
       accessToken = token,
     ): Promise<T> => {
-      const response = await fetch(`${API_URL}${path}`, {
-        ...options,
-        headers: {
-          ...(options.body && !(options.body instanceof FormData)
-            ? { 'content-type': 'application/json' }
-            : {}),
-          ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
-          ...options.headers,
-        },
-      });
+      const send = (bearer: string | null) =>
+        fetch(`${API_BASE}${path}`, {
+          ...options,
+          credentials: 'same-origin',
+          headers: {
+            ...(options.body && !(options.body instanceof FormData)
+              ? { 'content-type': 'application/json' }
+              : {}),
+            ...CLIENT_HEADERS,
+            ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+            ...options.headers,
+          },
+        });
+      let response = await send(accessToken);
+      // An expired access token gets one silent renewal and retry.
+      if (response.status === 401 && accessToken) {
+        const renewed = await refreshSession();
+        if (renewed) response = await send(renewed);
+      }
       const text = await response.text();
       const data = text ? JSON.parse(text) : null;
       if (!response.ok) {
         const message = errorMessage(data, `Request failed (${response.status}).`);
         if (
-          response.status === 401 ||
-          message.includes('Recent administrator MFA verification required')
+          accessToken &&
+          (response.status === 401 ||
+            message.includes('Recent administrator MFA verification required'))
         ) {
           setToken(null);
           setMember(null);
@@ -217,6 +278,10 @@ export default function AdminDashboard() {
         ['moderator', 'super_admin'].includes(role),
       );
       if (!canManageContent && !canModerate) {
+        // Revoke the member session so its cookie can't restore it on reload.
+        await request('/auth/logout', { method: 'POST', body: '{}' }, null).catch(
+          () => undefined,
+        );
         setToken(null);
         setMember(null);
         throw new Error('This account does not have administration access.');
@@ -271,6 +336,26 @@ export default function AdminDashboard() {
       setBusy(false);
     }
   }, [learningFilter, reportFilter, request, token]);
+
+  // Restore the session from the refresh cookie after a page load.
+  useEffect(() => {
+    void refreshSession().finally(() => setRestoringSession(false));
+  }, [refreshSession]);
+
+  // Renew the access token before it expires while the dashboard is open.
+  useEffect(() => {
+    if (!token) return;
+    const timer = window.setTimeout(() => {
+      void refreshSession().then((renewed) => {
+        if (!renewed) {
+          setToken(null);
+          setMember(null);
+          setNotice('Your session ended. Sign in again.');
+        }
+      });
+    }, ACCESS_TOKEN_RENEW_MS);
+    return () => window.clearTimeout(timer);
+  }, [refreshSession, token]);
 
   useEffect(() => {
     if (token) void loadDashboard();
@@ -439,10 +524,7 @@ export default function AdminDashboard() {
     setLoginBusy(true);
     setFailure('');
     try {
-      const result = await request<{
-        accessToken: string;
-        member: { id: string; email: string; displayName: string };
-      }>(
+      const result = await request<TokenResponse>(
         '/auth/admin-mfa/verify',
         {
           method: 'POST',
@@ -469,16 +551,16 @@ export default function AdminDashboard() {
   }
 
   async function signOut() {
-    if (token) {
-      try {
-        await request('/auth/logout', { method: 'POST', body: '{}' });
-      } catch (error) {
-        setFailure(
-          error instanceof Error
-            ? `Signed out locally, but the API session could not be revoked: ${error.message}`
-            : 'Signed out locally, but the API session could not be revoked.',
-        );
-      }
+    try {
+      // The refresh cookie identifies the session, so sign-out works even
+      // after the access token has expired. The API also clears the cookie.
+      await request('/auth/logout', { method: 'POST', body: '{}' }, null);
+    } catch (error) {
+      setFailure(
+        error instanceof Error
+          ? `Signed out locally, but the API session could not be revoked: ${error.message}`
+          : 'Signed out locally, but the API session could not be revoked.',
+      );
     }
     setToken(null);
     setMember(null);
@@ -800,6 +882,10 @@ export default function AdminDashboard() {
     }
   }
 
+  if (!token && restoringSession) {
+    return <main className="login-shell" aria-busy="true" />;
+  }
+
   if (!token) {
     return (
       <main className="login-shell">
@@ -917,9 +1003,6 @@ export default function AdminDashboard() {
               </button>
             </form>
           )}
-          <p className="small muted">
-            Access tokens stay in memory only and are cleared when you sign out or close this page.
-          </p>
         </section>
       </main>
     );
@@ -975,7 +1058,7 @@ export default function AdminDashboard() {
           )}
           <div className="sidebar-note">
             <span className="status-dot" />
-            <span>Connected to<br /><strong>{API_URL}</strong></span>
+            <span>Connected to<br /><strong>{API_DISPLAY_URL}</strong></span>
           </div>
         </aside>
 
