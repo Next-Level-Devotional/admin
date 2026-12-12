@@ -196,18 +196,16 @@ public/
 
 ## Deployment
 
-The dashboard deploys to **Netlify** using `netlify.toml`. Netlify runs
-`npm run build` on Node 22 and uses `@netlify/plugin-nextjs`.
+Build with `npm run build` on Node 22 and serve it with `npm start`, or deploy
+it to any host that runs Next.js. Set these environment variables on the host
+before building:
 
-In the Netlify site settings, set these environment variables:
-
-- `API_URL`: the production API, for example `https://api.your-domain.com` (the Contabo server)
-  (`NEXT_PUBLIC_API_URL` also works). Redeploy after changing it.
+- `API_URL`: the production API, for example `https://api.your-domain.com`
+  (`NEXT_PUBLIC_API_URL` also works). Rebuild after changing it.
 - `NEXT_PUBLIC_SUPPORT_EMAIL`: the support address shown on `/privacy`
 
-On the backend, set `CORS_ORIGINS` to the dashboard's URL, for example
-`https://nextleveldevotional.netlify.app`. In production the API refuses
-dashboard sign-in from any origin not on that list.
+On the backend, set `CORS_ORIGINS` to the dashboard's URL. In production the
+API refuses dashboard sign-in from any origin not on that list.
 
 Every page is served with security headers. `next.config.mjs` sets HSTS,
 `X-Frame-Options`, `nosniff` and the referrer and permissions policies.
