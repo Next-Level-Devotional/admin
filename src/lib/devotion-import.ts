@@ -1,0 +1,371 @@
+/**
+ * Bulk import of devotional days from a spreadsheet (CSV or tab-separated,
+ * e.g. pasted from Google Sheets or Excel) or a JSON file.
+ *
+ * One row per day. Columns (header names are case-insensitive, spaces and
+ * dashes count as underscores):
+ *
+ *   date              2026-12-05 (or `day`: 1–31 within the month being viewed)
+ *   title             required, up to 200 characters
+ *   scripture         e.g. "Psalm 23:1-6"
+ *   body              the devotional text; each line becomes a paragraph
+ *   prayer
+ *   reflection_prompt
+ *   youtube_url       https://www.youtube.com/watch?v=… or https://youtu.be/…
+ *   image_url         https://…
+ *   video_url         https://…
+ */
+
+import { todayKey } from './plan-dates';
+import { findScripture } from './scripture';
+
+export const IMPORT_COLUMNS = [
+  'date',
+  'day',
+  'title',
+  'scripture',
+  'body',
+  'prayer',
+  'reflection_prompt',
+  'youtube_url',
+  'image_url',
+  'video_url',
+] as const;
+
+type Column = (typeof IMPORT_COLUMNS)[number];
+
+const ALIASES: Record<string, Column> = {
+  date: 'date',
+  devotion_date: 'date',
+  publish_date: 'date',
+  release_date: 'date',
+  release_at: 'date',
+  releaseat: 'date',
+  day: 'day',
+  day_number: 'day',
+  daynumber: 'day',
+  number: 'day',
+  title: 'title',
+  day_title: 'title',
+  scripture: 'scripture',
+  scripture_reference: 'scripture',
+  scripturereference: 'scripture',
+  verse: 'scripture',
+  bible_verse: 'scripture',
+  body: 'body',
+  text: 'body',
+  devotional: 'body',
+  devotional_text: 'body',
+  content: 'body',
+  prayer: 'prayer',
+  reflection_prompt: 'reflection_prompt',
+  reflectionprompt: 'reflection_prompt',
+  reflection: 'reflection_prompt',
+  reflection_question: 'reflection_prompt',
+  youtube_url: 'youtube_url',
+  youtubeurl: 'youtube_url',
+  youtube: 'youtube_url',
+  image_url: 'image_url',
+  imageurl: 'image_url',
+  image: 'image_url',
+  cover_image: 'image_url',
+  video_url: 'video_url',
+  videourl: 'video_url',
+  video: 'video_url',
+};
+
+/** What the API's bulk endpoint accepts for each day. */
+export type DayPayload = {
+  date: string;
+  title: string;
+  scriptureReference: string | null;
+  bodyDocument: { paragraphs: string[] } | null;
+  prayer: string | null;
+  reflectionPrompt: string | null;
+  youtubeUrl: string | null;
+  imageUrl: string | null;
+  videoUrl: string | null;
+};
+
+export type ImportRow = {
+  /** Line or item number in the source, for error messages. */
+  source: number;
+  day: DayPayload;
+  errors: string[];
+};
+
+export type ImportResult = {
+  rows: ImportRow[];
+  /** Problems with the file as a whole (no header, unknown columns, …). */
+  problems: string[];
+  /** Columns that were not recognised and were ignored. */
+  ignoredColumns: string[];
+};
+
+// Same rule as the API (youtube-url.policy.ts), so a row that passes here is accepted there.
+const YOUTUBE_PATTERN =
+  /^https:\/\/(?:(?:www|m|music)\.)?youtube\.com\/(?:watch\?(?:[^#]*&)?v=[A-Za-z0-9_-]{11}(?:[&#][^#]*)?|(?:shorts|embed|live)\/[A-Za-z0-9_-]{11}(?:[?&#][^#]*)?)$|^https:\/\/youtu\.be\/[A-Za-z0-9_-]{11}(?:[?&#][^#]*)?$/i;
+const HTTPS_PATTERN = /^https:\/\/[^\s]+$/i;
+
+/** Splits devotional text into paragraphs: every non-empty line is one. */
+export function textToParagraphs(text: string) {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** The text an editor shows for a stored body document. */
+export function bodyDocumentToText(body: Record<string, unknown> | null | undefined) {
+  if (!body) return '';
+  if (Array.isArray(body.paragraphs)) {
+    return body.paragraphs
+      .filter((paragraph): paragraph is string => typeof paragraph === 'string')
+      .join('\n\n');
+  }
+  return typeof body.text === 'string' ? body.text : '';
+}
+
+/** Parses delimited text (RFC 4180 quoting) into rows of cells. */
+export function parseDelimited(input: string, delimiter: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const text = input.replace(/^﻿/, '');
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quoted) {
+      if (char === '"') {
+        if (text[index + 1] === '"') {
+          cell += '"';
+          index += 1;
+        } else {
+          quoted = false;
+        }
+      } else {
+        cell += char;
+      }
+    } else if (char === '"' && cell.trim() === '') {
+      quoted = true;
+      cell = '';
+    } else if (char === delimiter) {
+      row.push(cell);
+      cell = '';
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && text[index + 1] === '\n') index += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += char;
+    }
+  }
+  if (cell !== '' || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows.filter((cells) => cells.some((value) => value.trim() !== ''));
+}
+
+/** Picks the delimiter used in the header line: tab, semicolon or comma. */
+function detectDelimiter(text: string) {
+  const firstLine = text.replace(/^﻿/, '').split(/\r?\n/, 1)[0] ?? '';
+  const counts = [
+    ['\t', firstLine.split('\t').length],
+    [';', firstLine.split(';').length],
+    [',', firstLine.split(',').length],
+  ] as const;
+  return [...counts].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+function normaliseHeader(header: string): Column | undefined {
+  const key = header
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_')
+    .replace(/[^a-z0-9_]/g, '');
+  return ALIASES[key] ?? ALIASES[key.replace(/_/g, '')];
+}
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/** "2026-12-05", "2026-12-05 06:00" or anything the browser reads as a date. */
+function parseDate(value: string): string | undefined {
+  const trimmed = value.trim();
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/.exec(trimmed);
+  const date = iso ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])) : new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return undefined;
+  if (iso && (date.getMonth() !== Number(iso[2]) - 1 || date.getDate() !== Number(iso[3]))) return undefined;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function buildRow(source: number, values: Partial<Record<Column, string>>, month: string): ImportRow {
+  const errors: string[] = [];
+  const get = (column: Column) => (values[column] ?? '').trim();
+
+  let date = '';
+  if (get('date')) {
+    date = parseDate(get('date')) ?? '';
+    if (!date) errors.push(`Date must look like 2026-12-05 (got “${get('date')}”).`);
+  } else {
+    const dayText = get('day').replace(/^day\s*/i, '');
+    const dayNumber = Number(dayText);
+    const [year, monthNumber] = month.split('-').map(Number);
+    const length = new Date(year, monthNumber, 0).getDate();
+    if (!dayText) errors.push('Date is missing.');
+    else if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > length) {
+      errors.push(`Day must be a whole number from 1 to ${length} (got “${get('day')}”).`);
+    } else {
+      date = `${month}-${pad(dayNumber)}`;
+    }
+  }
+
+  const title = get('title');
+  if (!title) errors.push('Title is missing.');
+  else if (title.length > 200) errors.push('Title is longer than 200 characters.');
+
+  const scripture = get('scripture');
+  if (scripture.length > 300) errors.push('Scripture is longer than 300 characters.');
+
+  // Scripture and prayer columns join the devotional text, as in the editor.
+  const paragraphs = textToParagraphs(values.body ?? '');
+  const prayer = get('prayer');
+  if (prayer.length > 10_000) errors.push('Prayer is longer than 10,000 characters.');
+  const reflection = get('reflection_prompt');
+  if (reflection.length > 2_000) errors.push('Reflection prompt is longer than 2,000 characters.');
+
+  const youtube = get('youtube_url');
+  if (youtube && !YOUTUBE_PATTERN.test(youtube)) {
+    errors.push('YouTube link must look like https://www.youtube.com/watch?v=… or https://youtu.be/….');
+  }
+  const image = get('image_url');
+  if (image && !HTTPS_PATTERN.test(image)) errors.push('Image URL must start with https://.');
+  const video = get('video_url');
+  if (video && !HTTPS_PATTERN.test(video)) errors.push('Video URL must start with https://.');
+
+  const joined = paragraphs.join('\n');
+  if (scripture && !joined.includes(scripture)) paragraphs.unshift(scripture);
+  if (prayer && !joined.includes(prayer)) paragraphs.push('Prayer', ...textToParagraphs(prayer));
+  const firstReference = findScripture(paragraphs.join('\n'))[0]?.label ?? (scripture || null);
+
+  return {
+    source,
+    errors,
+    day: {
+      date,
+      title,
+      scriptureReference: firstReference,
+      bodyDocument: paragraphs.length ? { paragraphs } : null,
+      prayer: null,
+      reflectionPrompt: reflection || null,
+      youtubeUrl: youtube || null,
+      imageUrl: image || null,
+      videoUrl: video || null,
+    },
+  };
+}
+
+function finish(rows: ImportRow[], problems: string[], ignoredColumns: string[]): ImportResult {
+  if (rows.length > 100) problems.push(`The file has ${rows.length} days; import at most 100 at a time.`);
+  const seen = new Map<string, number>();
+  const today = todayKey();
+  for (const row of rows) {
+    const { date } = row.day;
+    if (!date) continue;
+    if (date < today) row.errors.push(`${date} has passed, so it can no longer be written.`);
+    const first = seen.get(date);
+    if (first !== undefined) {
+      row.errors.push(`${date} also appears on row ${first}.`);
+    } else {
+      seen.set(date, row.source);
+    }
+  }
+  rows.sort((a, b) => (a.day.date || '9').localeCompare(b.day.date || '9'));
+  return { rows, problems, ignoredColumns };
+}
+
+function importJson(text: string, month: string): ImportResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    return {
+      rows: [],
+      problems: [`This is not valid JSON (${error instanceof Error ? error.message : 'parse error'}).`],
+      ignoredColumns: [],
+    };
+  }
+  const list = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { days?: unknown }).days)
+      ? (parsed as { days: unknown[] }).days
+      : null;
+  if (!list) {
+    return {
+      rows: [],
+      problems: ['The JSON must be a list of days, or an object with a "days" list.'],
+      ignoredColumns: [],
+    };
+  }
+  const ignored = new Set<string>();
+  const rows = list.map((item, index) => {
+    const values: Partial<Record<Column, string>> = {};
+    if (item && typeof item === 'object') {
+      for (const [key, raw] of Object.entries(item as Record<string, unknown>)) {
+        const column = normaliseHeader(key.replace(/([a-z])([A-Z])/g, '$1_$2'));
+        if (!column) {
+          ignored.add(key);
+          continue;
+        }
+        values[column] = Array.isArray(raw)
+          ? raw.map(String).join('\n')
+          : raw && typeof raw === 'object' && Array.isArray((raw as { paragraphs?: unknown }).paragraphs)
+            ? (raw as { paragraphs: unknown[] }).paragraphs.map(String).join('\n')
+            : raw === null || raw === undefined
+              ? ''
+              : String(raw);
+      }
+    }
+    return buildRow(index + 1, values, month);
+  });
+  return finish(rows, [], [...ignored]);
+}
+
+/**
+ * Reads a CSV/TSV/JSON text into validated day rows. `month` ("2026-12") is
+ * where rows that give only a day number go.
+ */
+export function importDays(text: string, month: string): ImportResult {
+  const trimmed = text.trim();
+  if (!trimmed) return { rows: [], problems: ['The file is empty.'], ignoredColumns: [] };
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) return importJson(trimmed, month);
+
+  const table = parseDelimited(trimmed, detectDelimiter(trimmed));
+  const [header = [], ...body] = table;
+  const columns = header.map(normaliseHeader);
+  const problems: string[] = [];
+  if (!(columns.includes('date') || columns.includes('day')) || !columns.includes('title')) {
+    problems.push(
+      'The first row must be the column names, including “date” (or “day”) and “title”. Download the example file to see the layout.',
+    );
+    return { rows: [], problems, ignoredColumns: [] };
+  }
+  const ignoredColumns = header.filter((name, index) => name.trim() && !columns[index]);
+  const rows: ImportRow[] = [];
+  body.forEach((cells, index) => {
+    const values: Partial<Record<Column, string>> = {};
+    columns.forEach((column, position) => {
+      if (column) values[column] = cells[position] ?? '';
+    });
+    // A row with only its day number (like the blank template) is not filled in yet.
+    const filled = Object.entries(values).some(
+      ([column, value]) => column !== 'day' && column !== 'date' && value?.trim(),
+    );
+    if (filled) rows.push(buildRow(index + 2, values, month));
+  });
+  if (rows.length === 0) problems.push('No days are filled in yet. Add at least a title to a row.');
+  return finish(rows, problems, ignoredColumns);
+}
