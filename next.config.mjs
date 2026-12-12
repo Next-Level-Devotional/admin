@@ -2,7 +2,7 @@
 const apiUrl = (
   process.env.API_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:3000'
+  'http://localhost:4100'
 ).replace(/\/+$/, '');
 
 const securityHeaders = [
@@ -23,6 +23,8 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Shown in the dashboard; always the same URL the proxy forwards to.
+  env: { NEXT_PUBLIC_API_URL: apiUrl },
   poweredByHeader: false,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
