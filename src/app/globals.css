@@ -1,0 +1,272 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Brand: midnight #0B1F3B, coral #EF2D3D (from the NXT LEVEL mark). */
+  /*
+   * shadcn's dashboard layout, in brand colours: the sidebar sits on a pale
+   * tinted grey and the page is a white inset panel. Neutrals lean toward
+   * midnight. Midnight carries text and actions; coral is a marker only
+   * (4.1:1 on white is too low for text).
+   */
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 215 69% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 215 69% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 69% 14%;
+    --primary: 215 69% 14%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 215 69% 14%;
+    --muted: 220 14% 96.5%;
+    --muted-foreground: 220 9% 42%;
+    --accent: 220 14% 95%;
+    --accent-foreground: 215 69% 14%;
+    --selected: 220 13% 91%;
+    --destructive: 355 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 91%;
+    --input: 220 11% 84%;
+    --ring: 215 35% 55%;
+    --coral: 355 86% 56%;
+    --coral-strong: 355 73% 47%;
+    --coral-soft: 353 87% 96%;
+    --success: 177 46% 31%;
+    --success-soft: 175 35% 93%;
+    --warning: 26 90% 37%;
+    --warning-soft: 40 90% 94%;
+    --radius: 0.5rem;
+    --sidebar-background: 220 14% 97.5%;
+    --sidebar-foreground: 220 15% 22%;
+    --sidebar-primary: 215 69% 14%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 13% 93%;
+    --sidebar-accent-foreground: 215 69% 14%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 215 35% 55%;
+  }
+}
+
+@layer components {
+  /* A soft raised control: white, hairline, small drop and a faint lower edge. */
+  .raised {
+    @apply border border-black/[0.08] bg-white;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.05), inset 0 -1px 0 rgb(16 24 40 / 0.04);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background font-sans text-sm text-foreground antialiased;
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* 16px inputs on phones stop iOS from zooming the page on focus. */
+  @media (max-width: 640px) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Loading screen bars: each fills midnight, flashing coral as it lands. */
+  .splash-bar {
+    animation: splash-fill 2.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes splash-fill {
+    0% {
+      background-color: hsl(var(--border));
+    }
+    6% {
+      background-color: hsl(var(--coral));
+    }
+    14%,
+    62% {
+      background-color: hsl(var(--primary));
+    }
+    78%,
+    100% {
+      background-color: hsl(var(--border));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .splash-bar {
+      animation: none;
+      background-color: hsl(var(--primary) / 0.35);
+    }
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Public policy pages (privacy, account deletion) keep a simple card look. */
+.policy-shell {
+  @apply min-h-screen px-4 py-8;
+}
+
+.policy-card {
+  @apply mx-auto w-full max-w-3xl rounded-2xl border bg-card p-6 shadow-sm sm:p-10;
+}
+
+.policy-card h1 {
+  @apply mb-3 font-display text-3xl font-extrabold tracking-tight;
+}
+
+.policy-card h2 {
+  @apply mb-2 mt-7 text-lg font-semibold;
+}
+
+.policy-card p,
+.policy-card li {
+  @apply leading-7 text-muted-foreground;
+}
+
+.policy-card ul {
+  @apply my-3 list-disc pl-5;
+}
+
+.policy-card a {
+  @apply text-[hsl(var(--coral))] underline;
+}
+
+.brand-mark {
+  @apply mb-5 rounded-xl;
+}
+
+.eyebrow {
+  @apply mb-2 text-sm font-semibold text-[hsl(var(--coral))];
+}
+
+/* Small centred card (not-found, account deletion). */
+.login-shell {
+  @apply grid min-h-dvh place-items-center bg-[radial-gradient(60%_50%_at_50%_0%,hsl(var(--coral)/0.08),transparent_70%)] px-4 py-10;
+}
+
+.login-card {
+  @apply w-full max-w-md rounded-2xl border bg-card p-6 shadow-xl sm:p-8;
+}
+
+.login-card h1 {
+  @apply mb-3 font-display text-3xl font-extrabold tracking-tight;
+}
+
+.login-card p {
+  @apply leading-7;
+}
+
+.policy-nav {
+  @apply mt-6 flex flex-wrap gap-2.5;
+}
+
+.policy-note {
+  @apply border-l-2 border-[hsl(var(--coral))] pl-4;
+}
+
+.danger-note {
+  @apply rounded-xl bg-destructive/10 p-3.5 text-destructive;
+}
+
+.check-row {
+  @apply flex items-start gap-2.5 text-sm leading-6 text-muted-foreground;
+}
+
+.muted {
+  @apply text-muted-foreground;
+}
+
+.small {
+  @apply text-sm;
+}
+
+.stack-form {
+  @apply my-6 grid gap-4;
+}
+
+.stack-form label {
+  @apply grid gap-1.5 text-sm font-medium;
+}
+
+.stack-form input,
+.stack-form textarea {
+  @apply h-11 w-full rounded-lg border border-input bg-background px-3 text-base;
+}
+
+.stack-form textarea {
+  @apply h-auto py-2;
+}
+
+.stack-form .check-row input {
+  @apply h-auto w-auto;
+}
+
+.alert {
+  @apply rounded-lg border px-3.5 py-2.5 text-sm;
+}
+
+.alert.success {
+  @apply border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success-soft))] text-[hsl(var(--success))];
+}
+
+.alert.error {
+  @apply border-destructive/30 bg-destructive/10 text-destructive;
+}
+
+.button {
+  @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-50;
+}
+
+.button.primary {
+  @apply bg-primary text-primary-foreground hover:bg-primary/90;
+}
+
+.button.secondary {
+  @apply border bg-card hover:bg-accent;
+}
+
+.button.wide {
+  @apply w-full;
+}
