@@ -8,6 +8,7 @@ import { SignIn } from '@/features/studio/sign-in';
 import { Overview } from '@/features/studio/views/overview';
 import { Plan } from '@/features/studio/views/plan';
 import { Team } from '@/features/studio/views/team';
+import { AppVersion } from '@/features/studio/views/app-version';
 
 /** Loading screen: the 30 day bars fill in turn, led by a coral bar. */
 function Splash({ stalled, onRetry, onSignOut }: { stalled?: boolean; onRetry?: () => void; onSignOut?: () => void }) {
@@ -46,6 +47,8 @@ function ActiveView() {
       return <Plan />;
     case 'team':
       return <Team />;
+    case 'app-version':
+      return <AppVersion />;
     default:
       return <Overview />;
   }

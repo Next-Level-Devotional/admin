@@ -6,6 +6,7 @@ import {
   CalendarDays,
   PanelLeftClose,
   PenLine,
+  Smartphone,
   EllipsisVertical,
   FileSpreadsheet,
   LayoutDashboard,
@@ -62,6 +63,7 @@ export function useNavItems(): NavItem[] {
     { view: 'overview', label: 'Overview', icon: LayoutDashboard },
     { view: 'plan', label: 'Plan', icon: CalendarDays },
     { view: 'team', label: 'Team', icon: Users },
+    { view: 'app-version', label: 'App version', icon: Smartphone },
   ];
 }
 
@@ -69,6 +71,7 @@ const TITLES: Record<View, string> = {
   overview: 'Overview',
   plan: 'Plan',
   team: 'Team',
+  'app-version': 'App version',
 };
 
 /** The admin frame: a sunken sidebar and a white page panel with breadcrumbs. */
@@ -137,6 +140,7 @@ const NAV_ICONS: Record<View, LucideIcon> = {
   overview: LayoutDashboard,
   plan: CalendarDays,
   team: Users,
+  'app-version': Smartphone,
 };
 
 /** Active item: a white raised pill, as if lifted off the sidebar. */
