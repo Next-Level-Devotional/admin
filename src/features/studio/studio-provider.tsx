@@ -33,6 +33,8 @@ import {
 } from '@/features/studio/api';
 import type {
   AdminRole,
+  AppVersionInput,
+  AppVersionRequirement,
   DayInput,
   Invitation,
   Member,
@@ -70,6 +72,7 @@ function useStudioState() {
   const [upcoming, setUpcoming] = useState<PlanDay[]>([]);
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [appVersions, setAppVersions] = useState<AppVersionRequirement[]>([]);
 
   const [planMonth, setPlanMonth] = useState(() => monthOf(todayKey()));
   const [plan, setPlan] = useState<PlanMonth | null>(null);
@@ -187,15 +190,17 @@ function useStudioState() {
         setSignInError('This account does not have admin access.');
         return;
       }
-      const [, nextTeam, nextInvites] =
+      const [, nextTeam, nextInvites, nextVersions] =
         await Promise.all([
           loadMonths(),
           request<{ items: TeamMember[] }>('/admin/team'),
           request<{ items: Invitation[] }>('/admin/team/invitations'),
+          request<AppVersionRequirement[]>('/admin/app-versions'),
         ]);
       setMember(me);
       setTeam(nextTeam.items);
       setInvitations(nextInvites.items);
+      setAppVersions(nextVersions);
     } catch (error) {
       toast.error(describe(error, 'Unable to load the dashboard.'));
     } finally {
@@ -456,6 +461,21 @@ function useStudioState() {
     });
   };
 
+  const saveAppVersion = (platform: AppVersionRequirement['platform'], input: AppVersionInput) =>
+    run('Unable to save the app version.', async () => {
+      const saved = await request<AppVersionRequirement>(`/admin/app-versions/${platform}`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      });
+      setAppVersions((current) => current.map((item) => (item.platform === platform ? saved : item)));
+      toast.success(
+        saved.minimumVersion
+          ? `Versions older than ${saved.minimumVersion} must now update`
+          : 'Every version can open the app again',
+      );
+      return true;
+    });
+
   const removeRole = async (person: TeamMember, role: AdminRole, label: string) => {
     const name = person.displayName || person.email;
     if (
@@ -540,6 +560,8 @@ function useStudioState() {
     upcoming,
     team,
     invitations,
+    appVersions,
+    saveAppVersion,
     planMonth,
     setPlanMonth,
     plan,

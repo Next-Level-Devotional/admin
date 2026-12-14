@@ -49,7 +49,23 @@ export type Invitation = {
   expired: boolean;
 };
 
-export type View = 'overview' | 'plan' | 'team';
+export type View = 'overview' | 'plan' | 'team' | 'app-version';
+
+export type AppPlatform = 'ios' | 'android';
+
+export type AppVersionRequirement = {
+  platform: AppPlatform;
+  minimumVersion: string | null;
+  storeUrl: string | null;
+  message: string | null;
+  updatedAt: string | null;
+};
+
+export type AppVersionInput = {
+  minimumVersion: string;
+  storeUrl: string;
+  message: string;
+};
 
 export type DayInput = {
   title: string;
