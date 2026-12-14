@@ -37,6 +37,7 @@ import { PassageBody, ScriptureFound, ScriptureText } from '@/features/studio/vi
 
 type DayForm = {
   title: string;
+  keyVerse: string;
   body: string;
   reflectionPrompt: string;
   youtubeUrl: string;
@@ -59,6 +60,7 @@ function combinedBody(day: PlanDay | undefined) {
 
 const formFromDay = (day: PlanDay | undefined): DayForm => ({
   title: day?.title ?? '',
+  keyVerse: day?.keyVerse ?? '',
   body: combinedBody(day),
   reflectionPrompt: day?.reflectionPrompt ?? '',
   youtubeUrl: day?.youtubeUrl ?? '',
@@ -74,6 +76,7 @@ const toInput = (form: DayForm): DayInput => {
     title: form.title.trim(),
     // The first reference doubles as the day's subtitle in the app's lists.
     scriptureReference: findScripture(form.body)[0]?.label ?? null,
+    keyVerse: orNull(form.keyVerse),
     bodyDocument: paragraphs.length ? { paragraphs } : null,
     youtubeUrl: orNull(form.youtubeUrl),
     imageUrl: orNull(form.imageUrl),
@@ -314,6 +317,17 @@ function DayEditor({
             <Field label="Title" htmlFor="day-title">
               <Input id="day-title" value={form.title} onChange={set('title')} maxLength={200} required className="h-11 text-base md:text-base" placeholder="Planted by the water" />
             </Field>
+            <Field label="Key verse" htmlFor="day-key-verse" hint="Quoted big at the top of the app’s Today screen. One verse is best.">
+              <Textarea
+                id="day-key-verse"
+                value={form.keyVerse}
+                onChange={set('keyVerse')}
+                rows={2}
+                maxLength={500}
+                className="text-base leading-7 md:text-base"
+                placeholder="For with God nothing shall be impossible."
+              />
+            </Field>
             <Field label="Devotional" htmlFor="day-body" hint={<span className="tabular-nums">{words} words. Start a new paragraph with a blank line.</span>}>
               <Textarea
                 id="day-body"
@@ -466,6 +480,11 @@ function PhonePreview({ date, draft, framed = true }: { date: string; draft: Day
           {draft.title || <span className="text-[#8797A7]">Untitled day</span>}
         </h3>
         {first && <p className="mt-1 text-xs font-semibold text-[#536274]">{first.label}</p>}
+        {draft.keyVerse.trim() && (
+          <blockquote className="mt-3 border-l-[3px] border-[#EF2D3D] pl-3 text-[14px] font-semibold leading-snug text-[#0B1F3B]">
+            {draft.keyVerse.trim()}
+          </blockquote>
+        )}
         <div className="mt-4 grid gap-3 text-[13px] leading-relaxed">
           {paragraphs.length ? (
             paragraphs.map((text, index) => (

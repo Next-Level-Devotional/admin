@@ -5,9 +5,11 @@
  * One row per day. Columns (header names are case-insensitive, spaces and
  * dashes count as underscores):
  *
- *   date              2026-12-05 (or `day`: 1–31 within the month being viewed)
+ *   date              2026-12-05 (or `day`: 1, 2, 3… counted from a chosen start
+ *                     date, so a 30-day series can begin on any date)
  *   title             required, up to 200 characters
  *   scripture         e.g. "Psalm 23:1-6"
+ *   key_verse         one verse, quoted big on the app's Today screen
  *   body              the devotional text; each line becomes a paragraph
  *   prayer
  *   reflection_prompt
@@ -16,7 +18,10 @@
  *   video_url         https://…
  */
 
-import { todayKey } from './plan-dates';
+import { addDays, todayKey } from './plan-dates';
+
+/** The most days one import can save, matching the API. */
+const MAX_IMPORT_DAYS = 100;
 import { findScripture } from './scripture';
 
 export const IMPORT_COLUMNS = [
@@ -24,6 +29,7 @@ export const IMPORT_COLUMNS = [
   'day',
   'title',
   'scripture',
+  'key_verse',
   'body',
   'prayer',
   'reflection_prompt',
@@ -52,6 +58,10 @@ const ALIASES: Record<string, Column> = {
   scripturereference: 'scripture',
   verse: 'scripture',
   bible_verse: 'scripture',
+  key_verse: 'key_verse',
+  keyverse: 'key_verse',
+  memory_verse: 'key_verse',
+  verse_of_the_day: 'key_verse',
   body: 'body',
   text: 'body',
   devotional: 'body',
@@ -79,6 +89,7 @@ export type DayPayload = {
   date: string;
   title: string;
   scriptureReference: string | null;
+  keyVerse: string | null;
   bodyDocument: { paragraphs: string[] } | null;
   prayer: string | null;
   reflectionPrompt: string | null;
@@ -202,7 +213,7 @@ function parseDate(value: string): string | undefined {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function buildRow(source: number, values: Partial<Record<Column, string>>, month: string): ImportRow {
+function buildRow(source: number, values: Partial<Record<Column, string>>, start: string): ImportRow {
   const errors: string[] = [];
   const get = (column: Column) => (values[column] ?? '').trim();
 
@@ -213,13 +224,12 @@ function buildRow(source: number, values: Partial<Record<Column, string>>, month
   } else {
     const dayText = get('day').replace(/^day\s*/i, '');
     const dayNumber = Number(dayText);
-    const [year, monthNumber] = month.split('-').map(Number);
-    const length = new Date(year, monthNumber, 0).getDate();
     if (!dayText) errors.push('Date is missing.');
-    else if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > length) {
-      errors.push(`Day must be a whole number from 1 to ${length} (got “${get('day')}”).`);
+    else if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > MAX_IMPORT_DAYS) {
+      errors.push(`Day must be a whole number from 1 to ${MAX_IMPORT_DAYS} (got “${get('day')}”).`);
     } else {
-      date = `${month}-${pad(dayNumber)}`;
+      // Day 1 is the start date; the rest follow on, across months if need be.
+      date = addDays(start, dayNumber - 1);
     }
   }
 
@@ -229,6 +239,8 @@ function buildRow(source: number, values: Partial<Record<Column, string>>, month
 
   const scripture = get('scripture');
   if (scripture.length > 300) errors.push('Scripture is longer than 300 characters.');
+  const keyVerse = get('key_verse');
+  if (keyVerse.length > 500) errors.push('Key verse is longer than 500 characters.');
 
   // Scripture and prayer columns join the devotional text, as in the editor.
   const paragraphs = textToParagraphs(values.body ?? '');
@@ -258,6 +270,7 @@ function buildRow(source: number, values: Partial<Record<Column, string>>, month
       date,
       title,
       scriptureReference: firstReference,
+      keyVerse: keyVerse || null,
       bodyDocument: paragraphs.length ? { paragraphs } : null,
       prayer: null,
       reflectionPrompt: reflection || null,
@@ -287,7 +300,7 @@ function finish(rows: ImportRow[], problems: string[], ignoredColumns: string[])
   return { rows, problems, ignoredColumns };
 }
 
-function importJson(text: string, month: string): ImportResult {
+function importJson(text: string, start: string): ImportResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -329,19 +342,19 @@ function importJson(text: string, month: string): ImportResult {
               : String(raw);
       }
     }
-    return buildRow(index + 1, values, month);
+    return buildRow(index + 1, values, start);
   });
   return finish(rows, [], [...ignored]);
 }
 
 /**
- * Reads a CSV/TSV/JSON text into validated day rows. `month` ("2026-12") is
- * where rows that give only a day number go.
+ * Reads a CSV/TSV/JSON text into validated day rows. Rows that give only a
+ * day number count from `start` ("2026-12-20"): day 1 is that date.
  */
-export function importDays(text: string, month: string): ImportResult {
+export function importDays(text: string, start: string): ImportResult {
   const trimmed = text.trim();
   if (!trimmed) return { rows: [], problems: ['The file is empty.'], ignoredColumns: [] };
-  if (trimmed.startsWith('[') || trimmed.startsWith('{')) return importJson(trimmed, month);
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) return importJson(trimmed, start);
 
   const table = parseDelimited(trimmed, detectDelimiter(trimmed));
   const [header = [], ...body] = table;
@@ -364,7 +377,7 @@ export function importDays(text: string, month: string): ImportResult {
     const filled = Object.entries(values).some(
       ([column, value]) => column !== 'day' && column !== 'date' && value?.trim(),
     );
-    if (filled) rows.push(buildRow(index + 2, values, month));
+    if (filled) rows.push(buildRow(index + 2, values, start));
   });
   if (rows.length === 0) problems.push('No days are filled in yet. Add at least a title to a row.');
   return finish(rows, problems, ignoredColumns);

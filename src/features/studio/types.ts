@@ -3,6 +3,7 @@ export type Day = {
   dayNumber: number;
   title: string;
   scriptureReference: string | null;
+  keyVerse: string | null;
   bodyDocument: Record<string, unknown> | null;
   youtubeUrl: string | null;
   imageUrl: string | null;
@@ -78,6 +79,7 @@ export type AppVersionInput = {
 export type DayInput = {
   title: string;
   scriptureReference: string | null;
+  keyVerse: string | null;
   bodyDocument: { paragraphs: string[] } | null;
   youtubeUrl: string | null;
   imageUrl: string | null;

@@ -12,15 +12,18 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { importDays } from '@/lib/devotion-import';
-import { dateLabel, monthLabel } from '@/lib/plan-dates';
+import { addDays, dateLabel, todayKey } from '@/lib/plan-dates';
 import { useStudio } from '@/features/studio/studio-provider';
 
 const COLUMN_GUIDE: Array<[string, string, boolean]> = [
-  ['date', '2026-12-05, or use “day” with 1 to 31 for the month you are viewing', true],
+  ['date', '2026-12-05, or use “day” with 1, 2, 3… counted from the start date you pick', true],
   ['title', 'The day’s title', true],
+  ['key_verse', 'Optional: one verse, quoted big on the app’s Today screen', false],
   ['body', 'The devotional, with its scriptures and prayer. A blank line starts a new paragraph.', false],
   ['scripture', 'Optional: added at the top of the text', false],
   ['prayer', 'Optional: added at the end of the text', false],
@@ -43,8 +46,12 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const month = studio.planMonth;
-  const result = useMemo(() => (text.trim() ? importDays(text, month) : null), [text, month]);
+  // Day 1 of a "day"-numbered file: the first day of the month on screen, or today if that has passed.
+  const [start, setStart] = useState(() => {
+    const first = `${studio.planMonth}-01`;
+    return first > todayKey() ? first : todayKey();
+  });
+  const result = useMemo(() => (text.trim() && start ? importDays(text, start) : null), [text, start]);
   const valid = result?.rows.filter((row) => row.errors.length === 0) ?? [];
   const invalid = result?.rows.filter((row) => row.errors.length > 0) ?? [];
   const canImport = Boolean(result) && result!.problems.length === 0 && invalid.length === 0 && valid.length > 0;
@@ -89,11 +96,29 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         <DialogHeader className="border-b p-5 text-left sm:p-6">
           <DialogTitle className="font-display text-xl font-extrabold tracking-[-0.01em]">Import days</DialogTitle>
           <DialogDescription>
-            Fill in a spreadsheet (Excel, Google Sheets or Numbers), save it as CSV, and drop it here. Rows with a day number go into {monthLabel(month)}. Every row is checked before anything is saved.
+            Fill in a spreadsheet (Excel, Google Sheets or Numbers), save it as CSV, and drop it here. Rows with a day number (1, 2, 3…) count from the start date below, so a 30-day series can begin on any date. Every row is checked before anything is saved.
           </DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+          <div className="mb-5 flex flex-wrap items-end gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="import-start">Day 1 is on</Label>
+              <Input
+                id="import-start"
+                type="date"
+                min={todayKey()}
+                value={start}
+                onChange={(event) => setStart(event.target.value)}
+                className="w-44"
+              />
+            </div>
+            {start && (
+              <p className="pb-2 text-sm text-muted-foreground">
+                30 days run to {dateLabel(addDays(start, 29), 'short')}.
+              </p>
+            )}
+          </div>
           {!result ? (
             <Tabs defaultValue="file">
               <TabsList className="mb-4 grid w-full grid-cols-3 sm:w-auto sm:inline-grid">
