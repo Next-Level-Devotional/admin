@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,6 +36,13 @@ export function AppVersion() {
         title="App version"
         description="Stop old versions of the app from opening. Anyone on an older version sees a full-screen message asking them to update, and can't use the app until they do."
       />
+      <div role="note" className="flex gap-3 rounded-xl bg-[#C8202F] p-4 text-white sm:items-center sm:px-5">
+        <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 sm:mt-0" />
+        <p className="text-sm leading-relaxed">
+          <span className="font-semibold">Do not touch this page if you are not a developer.</span>{' '}
+          A wrong version here stops everyone from opening the app.
+        </p>
+      </div>
       <div className="grid gap-6">
         {studio.appVersions.map((requirement) => (
           <PlatformForm
