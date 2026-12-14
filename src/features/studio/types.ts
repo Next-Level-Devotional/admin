@@ -51,6 +51,14 @@ export type Invitation = {
 
 export type View = 'overview' | 'plan' | 'team' | 'app-version';
 
+/** Members and phone app use, for the overview. Days are UTC, oldest first. */
+export type PeopleStats = {
+  members: number;
+  activeLast24Hours: number;
+  signupsLast24Hours: number;
+  days: { date: string; signups: number; active: number }[];
+};
+
 export type AppPlatform = 'ios' | 'android';
 
 export type AppVersionRequirement = {

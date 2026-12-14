@@ -35,6 +35,7 @@ import type {
   AdminRole,
   AppVersionInput,
   AppVersionRequirement,
+  PeopleStats,
   DayInput,
   Invitation,
   Member,
@@ -73,6 +74,7 @@ function useStudioState() {
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [appVersions, setAppVersions] = useState<AppVersionRequirement[]>([]);
+  const [people, setPeople] = useState<PeopleStats | null>(null);
 
   const [planMonth, setPlanMonth] = useState(() => monthOf(todayKey()));
   const [plan, setPlan] = useState<PlanMonth | null>(null);
@@ -190,17 +192,19 @@ function useStudioState() {
         setSignInError('This account does not have admin access.');
         return;
       }
-      const [, nextTeam, nextInvites, nextVersions] =
+      const [, nextTeam, nextInvites, nextVersions, nextPeople] =
         await Promise.all([
           loadMonths(),
           request<{ items: TeamMember[] }>('/admin/team'),
           request<{ items: Invitation[] }>('/admin/team/invitations'),
           request<AppVersionRequirement[]>('/admin/app-versions'),
+          request<PeopleStats>('/admin/stats/people'),
         ]);
       setMember(me);
       setTeam(nextTeam.items);
       setInvitations(nextInvites.items);
       setAppVersions(nextVersions);
+      setPeople(nextPeople);
     } catch (error) {
       toast.error(describe(error, 'Unable to load the dashboard.'));
     } finally {
@@ -562,6 +566,7 @@ function useStudioState() {
     invitations,
     appVersions,
     saveAppVersion,
+    people,
     planMonth,
     setPlanMonth,
     plan,

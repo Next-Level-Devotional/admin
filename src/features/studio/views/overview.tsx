@@ -20,6 +20,7 @@ import { addDays, addMonths, daysInMonth, dayState, monthLabel, monthOf, parseDa
 import { useStudio } from '@/features/studio/studio-provider';
 import { ROLE_LABELS, type MonthSummary, type View } from '@/features/studio/types';
 import { Card, EmptyState, Gauge, greeting, initials, timeAgo } from '@/features/studio/studio-ui';
+import { PeopleCard } from '@/features/studio/views/people-card';
 import { DayStatePill } from '@/features/studio/views/plan-ui';
 
 const chartConfig = {
@@ -133,6 +134,42 @@ export function Overview() {
         </div>
       </header>
 
+      {studio.people && <PeopleCard stats={studio.people} />}
+
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h3 className="text-[17px] font-semibold">Days written by month</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Select a month to open it.</p>
+          </div>
+          <div className="flex items-center gap-4 text-[13px] text-muted-foreground">
+            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-sm bg-primary" /> Published</span>
+            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-sm bg-primary/30" /> Drafts</span>
+          </div>
+        </div>
+        <ChartContainer config={chartConfig} className="mt-4 aspect-auto h-[220px] w-full [&_.recharts-cartesian-grid_line]:[stroke-dasharray:2_4]">
+          <BarChart data={chartData} margin={{ left: -20, right: 4, top: 8 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
+            <YAxis domain={[0, 31]} ticks={[0, 10, 20, 31]} tickLine={false} axisLine={false} />
+            <ChartTooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent indicator="dot" />} />
+            {(['published', 'drafts'] as const).map((key) => (
+              <Bar
+                key={key}
+                dataKey={key}
+                stackId="days"
+                fill={key === 'published' ? 'hsl(var(--primary))' : 'hsl(var(--primary) / 0.28)'}
+                radius={key === 'drafts' ? [4, 4, 0, 0] : [0, 0, 0, 0]}
+                maxBarSize={44}
+                isAnimationActive={false}
+                className="cursor-pointer"
+                onClick={(entry: { month?: string }) => entry.month && openMonth(entry.month)}
+              />
+            ))}
+          </BarChart>
+        </ChartContainer>
+      </Card>
+
       <Card className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -172,40 +209,6 @@ export function Overview() {
             );
           })}
         </ol>
-      </Card>
-
-      <Card className="p-5 sm:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h3 className="text-[17px] font-semibold">Days written by month</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Select a month to open it.</p>
-          </div>
-          <div className="flex items-center gap-4 text-[13px] text-muted-foreground">
-            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-sm bg-primary" /> Published</span>
-            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-sm bg-primary/30" /> Drafts</span>
-          </div>
-        </div>
-        <ChartContainer config={chartConfig} className="mt-4 aspect-auto h-[220px] w-full [&_.recharts-cartesian-grid_line]:[stroke-dasharray:2_4]">
-          <BarChart data={chartData} margin={{ left: -20, right: 4, top: 8 }}>
-            <CartesianGrid vertical={false} />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
-            <YAxis domain={[0, 31]} ticks={[0, 10, 20, 31]} tickLine={false} axisLine={false} />
-            <ChartTooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent indicator="dot" />} />
-            {(['published', 'drafts'] as const).map((key) => (
-              <Bar
-                key={key}
-                dataKey={key}
-                stackId="days"
-                fill={key === 'published' ? 'hsl(var(--primary))' : 'hsl(var(--primary) / 0.28)'}
-                radius={key === 'drafts' ? [4, 4, 0, 0] : [0, 0, 0, 0]}
-                maxBarSize={44}
-                isAnimationActive={false}
-                className="cursor-pointer"
-                onClick={(entry: { month?: string }) => entry.month && openMonth(entry.month)}
-              />
-            ))}
-          </BarChart>
-        </ChartContainer>
       </Card>
 
       <section className="grid gap-3">

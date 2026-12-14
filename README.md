@@ -204,8 +204,8 @@ before building:
   (`NEXT_PUBLIC_API_URL` also works). Rebuild after changing it.
 - `NEXT_PUBLIC_SUPPORT_EMAIL`: the support address shown on `/privacy`
 
-On the backend, set `CORS_ORIGINS` to the dashboard's URL. In production the
-API refuses dashboard sign-in from any origin not on that list.
+The backend needs no setting for this dashboard's address: it reads it from
+each request, and team emails link back to it.
 
 Every page is served with security headers. `next.config.mjs` sets HSTS,
 `X-Frame-Options`, `nosniff` and the referrer and permissions policies.
@@ -222,9 +222,6 @@ or the browser will block it.
 
 - **Sign-in fails with a 5xx or "Failed to fetch":** the backend isn't running,
   or `API_URL` is wrong.
-- **"Request origin is not allowed" or "Browser sessions are not configured":**
-  the backend's `CORS_ORIGINS` doesn't include this site's origin. Leave it
-  empty locally.
 - **Signed in but every request is rejected:** the account has no admin role,
   or the role was granted after you signed in (sign in again). See the backend
   README.
