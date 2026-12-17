@@ -34,20 +34,46 @@ export function middleware(request: NextRequest) {
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', policy);
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const target = routeFor(request);
+  const response = target
+    ? NextResponse.rewrite(target, { request: { headers: requestHeaders } })
+    : NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', policy);
   return response;
+}
+
+/** Pages both addresses serve: staff and members reset passwords and read the policy. */
+const SHARED = ['/reset-password', '/privacy'];
+
+/** The admin address starts with "admin.": admin.localhost in development, admin.<domain> live. */
+const isAdminHost = (request: NextRequest) => (request.headers.get('host') ?? '').startsWith('admin.');
+
+/**
+ * One app, two sites. On the admin address every page is the studio's,
+ * served from /admin. On the public address the studio does not exist.
+ */
+function routeFor(request: NextRequest): URL | null {
+  const { pathname } = request.nextUrl;
+  const inAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
+  if (isAdminHost(request)) {
+    if (inAdmin || SHARED.includes(pathname)) return null;
+    const url = request.nextUrl.clone();
+    url.pathname = pathname === '/' ? '/admin' : `/admin${pathname}`;
+    return url;
+  }
+  if (!inAdmin) return null;
+  // No such page: Next.js answers with the 404 page.
+  const url = request.nextUrl.clone();
+  url.pathname = '/not-public';
+  return url;
 }
 
 export const config = {
   matcher: [
     {
-      // Pages only: skip the API proxy, static assets and prefetches.
-      source: '/((?!backend|api|_next/static|_next/image|favicon.ico|brand/).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
+      // Pages only (prefetches too, so they reach the right site): skip
+      // the API proxy and static assets.
+      source: '/((?!backend|api|_next/static|_next/image|favicon.ico|brand/|templates/).*)',
     },
   ],
 };

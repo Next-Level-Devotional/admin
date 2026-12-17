@@ -19,8 +19,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'NDL Admin',
-  description: 'Next Level Devotional administration',
+  title: 'Next Level Devotional',
+  description: 'A daily devotion to read, watch or hear: a key verse, a reflection question and a prayer.',
   icons: { icon: '/brand/nld-icon-mark.svg' },
 };
 
