@@ -100,7 +100,7 @@ published.
 On the plan, choose **Import days**. Upload a CSV file (from Excel,
 Google Sheets or Numbers), paste rows copied from a spreadsheet, or upload a
 JSON file. The dashboard checks every row and shows a preview before anything
-is saved. The import page links to three files, also in `public/templates/`:
+is saved. The import page links to three files, also in `public/admin/templates/` (served on the admin address only):
 
 - `devotional-days-example.csv`: three days filled in, showing the layout
 - `devotional-days-template.csv`: the header plus rows for days 1 to 31
@@ -134,13 +134,31 @@ expires after 24 hours.
 
 ## Pages
 
-| Route             | Who it's for | What it does                                        |
-| ----------------- | ------------ | --------------------------------------------------- |
-| `/`               | Admins       | Plan, write and publish devotions; manage the team |
-| `/accept-invite`  | Invited people | Accept an admin invitation and set a password |
-| `/reset-password` | Admins       | Choose a new password from a reset email            |
-| `/privacy`        | Public       | Privacy policy, linked from the mobile app and the stores |
-| `/delete-account` | Public       | Account deletion request, as the app stores require |
+One app serves two sites, chosen by the address (see `src/middleware.ts`).
+Nothing for staff is reachable on the public address: those pages answer
+404 there.
+
+**Admin address** (`admin.` + your domain; `admin.localhost:3001` locally).
+These pages live under `src/app/admin/` and are served without the prefix:
+
+| Route             | Who it's for   | What it does                                       |
+| ----------------- | -------------- | -------------------------------------------------- |
+| `/`               | Admins         | Plan, write and publish devotions; manage the team |
+| `/accept-invite`  | Invited people | Accept an admin invitation and set a password      |
+| `/reset-password` | Admins         | Choose a new password from a reset email           |
+| `/templates/…`    | Admins         | Import templates (`public/admin/templates/`)       |
+
+**Public address** (your domain; `localhost:3001` locally):
+
+| Route             | Who it's for | What it does                                              |
+| ----------------- | ------------ | --------------------------------------------------------- |
+| `/`               | Public       | The website: today's devotion, the app and Premium        |
+| `/premium`        | Members      | Sign in with an emailed code and pay for Premium          |
+| `/pass`           | Members      | Pay page the app opens, and `/pass/return` after paying   |
+| `/delete-account` | Public       | Account deletion request, as the app stores require       |
+
+`/privacy` (the privacy policy, linked from the app and the stores) works on
+both.
 
 ## Commands
 
@@ -161,10 +179,11 @@ All code lives in `src/`. Pages are thin; the dashboard itself lives in
 src/
 ├── app/                          Routes only (Next.js App Router)
 │   ├── layout.tsx                Fonts, theme, toasts
-│   ├── page.tsx                  "/" renders the dashboard
+│   ├── page.tsx                  The public home page
 │   ├── globals.css               Colour tokens and base styles
-│   ├── accept-invite/            "/accept-invite"
-│   ├── reset-password/           "/reset-password"
+│   ├── admin/                    The admin address: dashboard, accept-invite, reset-password
+│   ├── premium/                  "/premium"
+│   ├── pass/                     "/pass" and "/pass/return"
 │   ├── privacy/                  "/privacy"
 │   ├── delete-account/           "/delete-account"
 │   ├── api/account-deletion/     Server route used by the deletion form
@@ -191,7 +210,7 @@ src/
 └── middleware.ts                 Per-request Content-Security-Policy
 public/
 ├── brand/                        Logo
-└── templates/                    Example CSV/JSON files for bulk import
+└── admin/templates/              Example CSV/JSON files for bulk import (admin address only)
 ```
 
 ## Deployment

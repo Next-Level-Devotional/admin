@@ -102,7 +102,7 @@ export default function PrivacyPage() {
 
         <nav className="policy-nav">
           <Link className="button secondary" href="/">
-            Admin sign in
+            Home
           </Link>
           <Link className="button primary" href="/delete-account">
             Delete my account

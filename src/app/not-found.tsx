@@ -20,7 +20,7 @@ export default function NotFound() {
         </p>
         <nav className="policy-nav">
           <Link className="button primary" href="/">
-            Admin sign in
+            Home
           </Link>
           <Link className="button secondary" href="/privacy">
             Privacy policy

@@ -42,8 +42,9 @@ export function middleware(request: NextRequest) {
   return response;
 }
 
-/** Pages both addresses serve: staff and members reset passwords and read the policy. */
-const SHARED = ['/reset-password', '/privacy'];
+/** Pages both addresses serve. Everything else for staff (sign-in, invites,
+ * password resets, import templates) lives under /admin and the admin address. */
+const SHARED = ['/privacy'];
 
 /** The admin address starts with "admin.": admin.localhost in development, admin.<domain> live. */
 const isAdminHost = (request: NextRequest) => (request.headers.get('host') ?? '').startsWith('admin.');
@@ -71,9 +72,9 @@ function routeFor(request: NextRequest): URL | null {
 export const config = {
   matcher: [
     {
-      // Pages only (prefetches too, so they reach the right site): skip
-      // the API proxy and static assets.
-      source: '/((?!backend|api|_next/static|_next/image|favicon.ico|brand/|templates/).*)',
+      // Pages and the admin's import templates (prefetches too, so they
+      // reach the right site): skip the API proxy and public assets.
+      source: '/((?!backend|api|_next/static|_next/image|favicon.ico|brand/).*)',
     },
   ],
 };

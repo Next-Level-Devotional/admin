@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils';
 
 /** The public website's header, footer, app store badges and app screens. */
 
-const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
 const androidDownload = process.env.NEXT_PUBLIC_ANDROID_DOWNLOAD_URL?.trim();
 
 const STORES = [
@@ -123,13 +122,6 @@ export function SiteFooter() {
                     Delete your account
                   </Link>
                 </li>
-                {supportEmail ? (
-                  <li>
-                    <a href={`mailto:${supportEmail}`} className="text-white/60 hover:text-white">
-                      {supportEmail}
-                    </a>
-                  </li>
-                ) : null}
               </ul>
             </div>
           </div>
