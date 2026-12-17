@@ -270,3 +270,12 @@
 .button.wide {
   @apply w-full;
 }
+
+/* The pass page's price. */
+.pass-price {
+  @apply grid gap-1 rounded-xl bg-muted p-4;
+}
+
+.pass-amount {
+  @apply font-display text-4xl font-extrabold tracking-tight;
+}
