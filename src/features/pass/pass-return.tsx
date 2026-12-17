@@ -67,10 +67,11 @@ export default function PassReturn() {
   return (
     <div className="stack-form">
       <p className="alert error" role="alert">
-        The payment did not go through, and you have not been charged. Open the app and tap Get on Devotion Premium
-        to try again.
+        The payment did not go through, and you have not been charged.
       </p>
-      <a className="button primary wide" href={APP_LINK}>Back to the app</a>
+      {/* Members who paid on the website are still signed in there. */}
+      <a className="button primary wide" href="/premium">Try again</a>
+      <a className="button secondary wide" href={APP_LINK}>Back to the app</a>
     </div>
   );
 }

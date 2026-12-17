@@ -279,26 +279,3 @@
 .pass-amount {
   @apply font-display text-4xl font-extrabold tracking-tight;
 }
-
-/* Forms on the public website: taller fields, round buttons. */
-.site-card .stack-form {
-  @apply mb-0 mt-4;
-}
-
-.site-card .stack-form input {
-  @apply h-12 rounded-xl border-[#E6E8EC] px-4;
-}
-
-.site-card .button {
-  @apply h-12 rounded-full text-base;
-}
-
-.site-card .alert,
-.site-card .pass-price {
-  @apply rounded-2xl;
-}
-
-/* The 6-digit sign-in code. */
-.stack-form input.code-input {
-  @apply text-center font-display text-2xl font-extrabold tracking-[0.5em];
-}
