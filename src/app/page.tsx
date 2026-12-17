@@ -8,6 +8,12 @@ import { cn } from '@/lib/utils';
 /** The public website's home page (the admin studio lives on the admin address). */
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4100').replace(/\/+$/, '');
+/**
+ * The page's API data is kept for 5 minutes, so visitors don't wait on the
+ * API and a busy day costs it one call per 5 minutes. A new day's devotion
+ * shows within 5 minutes of its release.
+ */
+const FRESH = { next: { revalidate: 300 } };
 
 /**
  * The features, each with a piece of the real app cut from a screenshot
@@ -68,7 +74,7 @@ type Month = { name: string; weekday: string; todayNumber: number; today: Day | 
 /** This month's devotions released so far, newest first, and today's. */
 async function thisMonth(): Promise<Month | null> {
   try {
-    const editions = (await (await fetch(`${API_URL}/content/editions`, { cache: 'no-store' })).json()) as {
+    const editions = (await (await fetch(`${API_URL}/content/editions`, FRESH)).json()) as {
       id: string;
       slug: string;
       timezone: string;
@@ -81,7 +87,7 @@ async function thisMonth(): Promise<Month | null> {
         day: '2-digit',
       }).format(new Date());
       if (date.slice(0, 7) !== edition.slug) continue;
-      const month = (await (await fetch(`${API_URL}/content/editions/${edition.id}`, { cache: 'no-store' })).json()) as {
+      const month = (await (await fetch(`${API_URL}/content/editions/${edition.id}`, FRESH)).json()) as {
         days: {
           dayNumber: number;
           title: string;
