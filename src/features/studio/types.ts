@@ -50,7 +50,39 @@ export type Invitation = {
   expired: boolean;
 };
 
-export type View = 'overview' | 'plan' | 'team' | 'app-version';
+export type View = 'overview' | 'plan' | 'payments' | 'team' | 'app-version';
+
+export type PaymentProvider = 'novac' | 'apple' | 'google';
+export type PaymentStatus = 'pending' | 'successful' | 'failed' | 'abandoned' | 'reversed' | 'refunded';
+export type PaymentFilter = 'paid' | 'refunded' | 'unfinished' | 'all';
+
+/** One payment for a 30-day pass, on the website (Novac) or in the app. */
+export type Payment = {
+  reference: string;
+  provider: PaymentProvider;
+  status: PaymentStatus;
+  /** What the member paid, in kobo or cents; null while the store has not said. */
+  amountMinor: number | null;
+  currency: string | null;
+  /** The tax inside the amount, where the store reports it (Google Play). */
+  taxMinor: number | null;
+  /** About what reaches us: less the store's tax and fee. Website payments count in full. */
+  estimatedMinor: number | null;
+  /** A sandbox or tester purchase: free, and left out of the totals. */
+  test: boolean;
+  at: string;
+  member: { id: string; email: string; name: string | null };
+  pass: { startsAt: string; endsAt: string } | null;
+};
+
+export type PaymentPage = {
+  total: number;
+  limit: number;
+  offset: number;
+  storeFeePercent: number;
+  totals: { currency: string | null; count: number; amountMinor: number; estimatedMinor: number }[];
+  items: Payment[];
+};
 
 /** Members and phone app use, for the overview. Days are UTC, oldest first. */
 export type PeopleStats = {

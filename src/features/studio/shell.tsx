@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   CalendarDays,
   PanelLeftClose,
+  ReceiptText,
   PenLine,
   Smartphone,
   EllipsisVertical,
@@ -62,6 +63,7 @@ export function useNavItems(): NavItem[] {
   return [
     { view: 'overview', label: 'Overview', icon: LayoutDashboard },
     { view: 'plan', label: 'Plan', icon: CalendarDays },
+    { view: 'payments', label: 'Payments', icon: ReceiptText },
     { view: 'team', label: 'Team', icon: Users },
     { view: 'app-version', label: 'App version', icon: Smartphone },
   ];
@@ -70,6 +72,7 @@ export function useNavItems(): NavItem[] {
 const TITLES: Record<View, string> = {
   overview: 'Overview',
   plan: 'Plan',
+  payments: 'Payments',
   team: 'Team',
   'app-version': 'App version',
 };
@@ -139,6 +142,7 @@ function HeaderTrigger() {
 const NAV_ICONS: Record<View, LucideIcon> = {
   overview: LayoutDashboard,
   plan: CalendarDays,
+  payments: ReceiptText,
   team: Users,
   'app-version': Smartphone,
 };

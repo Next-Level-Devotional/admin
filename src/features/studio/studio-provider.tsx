@@ -558,6 +558,7 @@ function useStudioState() {
     loading,
     signInError,
     setSignInError,
+    request,
     view,
     setView,
     months,
