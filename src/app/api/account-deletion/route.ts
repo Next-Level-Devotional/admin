@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-const configuredApiUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL;
+const configuredApiUrl = process.env.API_URL;
 const API_URL = configuredApiUrl ? configuredApiUrl.replace(/\/$/, '') : '';
 
 const attempts = new Map<string, number[]>();

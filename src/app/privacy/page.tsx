@@ -7,7 +7,6 @@ export const metadata: Metadata = {
   description: 'How NXT LEVEL collects, uses and deletes your data.',
 };
 
-const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
 
 export default function PrivacyPage() {
   return (
@@ -84,14 +83,8 @@ export default function PrivacyPage() {
 
         <h2>Contact us</h2>
         <p>
-          {supportEmail ? (
-            <>
-              For privacy questions or data requests, email{' '}
-              <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.
-            </>
-          ) : (
-            'For privacy questions or data requests, use the support email listed in our Google Play store listing.'
-          )}
+          For privacy questions or data requests, use the support email listed on our App Store and Google
+          Play pages.
         </p>
 
         <h2>Changes to this policy</h2>

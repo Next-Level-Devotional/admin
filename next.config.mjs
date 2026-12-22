@@ -1,9 +1,5 @@
 // The API the `/backend/*` proxy forwards to. Read at build time.
-const apiUrl = (
-  process.env.API_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:4100'
-).replace(/\/+$/, '');
+const apiUrl = (process.env.API_URL || 'http://localhost:4100').replace(/\/+$/, '');
 
 const securityHeaders = [
   // Content-Security-Policy is set per request in middleware.ts (nonce-based).
@@ -23,8 +19,6 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  // Shown in the dashboard; always the same URL the proxy forwards to.
-  env: { NEXT_PUBLIC_API_URL: apiUrl },
   poweredByHeader: false,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

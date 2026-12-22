@@ -2,10 +2,6 @@
 // proxies to the API. Keeping them same-origin lets the session's refresh
 // token live in an HttpOnly, SameSite=Strict cookie that scripts cannot read.
 export const API_BASE = '/backend';
-export const API_DISPLAY_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4100').replace(
-  /\/$/,
-  '',
-);
 // Tells the API to use the refresh cookie instead of returning the token.
 export const CLIENT_HEADERS = { 'x-nld-client': 'web' } as const;
 // Renew the 15-minute access token a minute before it expires.
@@ -37,7 +33,7 @@ export async function readResponse(response: Response): Promise<unknown> {
     const detail = body && body !== response.statusText ? `${status}: ${body}` : status;
     throw new Error(
       response.status >= 500
-        ? `Could not reach the API at ${API_DISPLAY_URL} (${detail}). Check that the backend is running.`
+        ? `Could not reach the API (${detail}). Check that the backend is running.`
         : `The API returned an unexpected response (${detail}).`,
     );
   }
@@ -49,7 +45,7 @@ export async function fetchApi(input: string, init: RequestInit): Promise<Respon
     return await fetch(input, init);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`Could not reach the API at ${API_DISPLAY_URL} (${reason}).`);
+    throw new Error(`Could not reach the API (${reason}).`);
   }
 }
 

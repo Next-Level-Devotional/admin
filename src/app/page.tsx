@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 
 /** The public website's home page (the admin studio lives on the admin address). */
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4100').replace(/\/+$/, '');
+const API_URL = (process.env.API_URL || 'http://localhost:4100').replace(/\/+$/, '');
 /**
  * The page's API data is kept for 5 minutes, so visitors don't wait on the
  * API and a busy day costs it one call per 5 minutes. A new day's devotion

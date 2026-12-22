@@ -46,7 +46,6 @@ cp .env.example .env.local
 | Variable                    | What it is                                         |
 | --------------------------- | -------------------------------------------------- |
 | `API_URL`                   | Where `/backend/*` is forwarded (the NDL API)      |
-| `NEXT_PUBLIC_SUPPORT_EMAIL` | Support address shown on `/privacy`                |
 
 These values are read at build time. Restart `npm run dev` after you change
 them.
@@ -219,9 +218,11 @@ Build with `npm run build` on Node 22 and serve it with `npm start`, or deploy
 it to any host that runs Next.js. Set these environment variables on the host
 before building:
 
-- `API_URL`: the production API, for example `https://api.your-domain.com`
-  (`NEXT_PUBLIC_API_URL` also works). Rebuild after changing it.
-- `NEXT_PUBLIC_SUPPORT_EMAIL`: the support address shown on `/privacy`
+- `API_URL`: the production API, for example `https://api.your-domain.com`.
+  Rebuild after changing it.
+- `NEXT_PUBLIC_APP_STORE_URL`, `NEXT_PUBLIC_PLAY_STORE_URL`,
+  `NEXT_PUBLIC_ANDROID_DOWNLOAD_URL`: where the home page's badges link to.
+  An empty one shows "Coming soon"
 
 The backend needs no setting for this dashboard's address: it reads it from
 each request, and team emails link back to it.
