@@ -50,7 +50,7 @@ export type Invitation = {
   expired: boolean;
 };
 
-export type View = 'overview' | 'plan' | 'payments' | 'team' | 'app-version';
+export type View = 'overview' | 'plan' | 'members' | 'payments' | 'team' | 'app-version';
 
 export type PaymentProvider = 'novac' | 'apple' | 'google';
 export type PaymentStatus = 'pending' | 'successful' | 'failed' | 'abandoned' | 'reversed' | 'refunded';
@@ -82,6 +82,35 @@ export type PaymentPage = {
   storeFeePercent: number;
   totals: { currency: string | null; count: number; amountMinor: number; estimatedMinor: number }[];
   items: Payment[];
+};
+
+export type MemberAccessFilter = 'all' | 'premium' | 'none';
+
+/** Someone with an account, on the Members page. */
+export type AccountMember = {
+  id: string;
+  email: string;
+  name: string | null;
+  country: string | null;
+  status: string;
+  joinedAt: string;
+  lastSeenInAppAt: string | null;
+  /** Premium now: until when, counting passes lined up after this one. Null without it. */
+  access: { until: string; noEnd: boolean } | null;
+};
+
+export type MemberPage = { total: number; limit: number; offset: number; items: AccountMember[] };
+
+/** One pass a member has had: bought (where) or given by an admin. */
+export type MemberPass = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  noEnd: boolean;
+  source: PaymentProvider | 'given';
+  test: boolean;
+  givenBy: string | null;
+  createdAt: string;
 };
 
 /** Members and phone app use, for the overview. Days are UTC, oldest first. */

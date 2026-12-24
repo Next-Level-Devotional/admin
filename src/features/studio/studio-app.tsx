@@ -7,6 +7,7 @@ import { Shell } from '@/features/studio/shell';
 import { SignIn } from '@/features/studio/sign-in';
 import { Overview } from '@/features/studio/views/overview';
 import { Plan } from '@/features/studio/views/plan';
+import { Members } from '@/features/studio/views/members';
 import { Payments } from '@/features/studio/views/payments';
 import { Team } from '@/features/studio/views/team';
 import { AppVersion } from '@/features/studio/views/app-version';
@@ -46,6 +47,8 @@ function ActiveView() {
   switch (studio.view) {
     case 'plan':
       return <Plan />;
+    case 'members':
+      return <Members />;
     case 'payments':
       return <Payments />;
     case 'team':

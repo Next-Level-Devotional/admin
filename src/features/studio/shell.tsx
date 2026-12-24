@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Search,
+  UserRound,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -63,6 +64,7 @@ export function useNavItems(): NavItem[] {
   return [
     { view: 'overview', label: 'Overview', icon: LayoutDashboard },
     { view: 'plan', label: 'Plan', icon: CalendarDays },
+    { view: 'members', label: 'Members', icon: UserRound },
     { view: 'payments', label: 'Payments', icon: ReceiptText },
     { view: 'team', label: 'Team', icon: Users },
     { view: 'app-version', label: 'App version', icon: Smartphone },
@@ -72,6 +74,7 @@ export function useNavItems(): NavItem[] {
 const TITLES: Record<View, string> = {
   overview: 'Overview',
   plan: 'Plan',
+  members: 'Members',
   payments: 'Payments',
   team: 'Team',
   'app-version': 'App version',
@@ -142,6 +145,7 @@ function HeaderTrigger() {
 const NAV_ICONS: Record<View, LucideIcon> = {
   overview: LayoutDashboard,
   plan: CalendarDays,
+  members: UserRound,
   payments: ReceiptText,
   team: Users,
   'app-version': Smartphone,
