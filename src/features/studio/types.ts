@@ -29,21 +29,17 @@ export type MonthSummary = { month: string; title: string; status: string; writt
 
 export type Member = { id: string; email: string; displayName: string; roles: string[] };
 
-export type AdminRole = 'super_admin' | 'admin';
-
 export type TeamMember = {
   id: string;
   email: string;
   displayName: string | null;
   status: string;
   lastLoginAt: string | null;
-  roles: AdminRole[];
 };
 
 export type Invitation = {
   id: string;
   email: string;
-  role: AdminRole;
   expiresAt: string;
   createdAt: string;
   invitedBy: string | null;
@@ -147,14 +143,4 @@ export type DayInput = {
   videoUrl: string | null;
   prayer: string | null;
   reflectionPrompt: string | null;
-};
-
-export const ROLE_LABELS: Record<AdminRole, string> = {
-  super_admin: 'Super admin',
-  admin: 'Admin',
-};
-
-export const ROLE_DESCRIPTIONS: Record<AdminRole, string> = {
-  admin: 'Writes and publishes devotions.',
-  super_admin: 'Everything an admin can do, plus adding and removing admins.',
 };

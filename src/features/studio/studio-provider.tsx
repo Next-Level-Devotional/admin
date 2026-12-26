@@ -32,7 +32,6 @@ import {
   readResponse,
 } from '@/features/studio/api';
 import type {
-  AdminRole,
   AppVersionInput,
   AppVersionRequirement,
   PeopleStats,
@@ -161,8 +160,7 @@ function useStudioState() {
   );
 
   const roles = useMemo(() => member?.roles ?? [], [member]);
-  const isAdmin = roles.includes('admin') || roles.includes('super_admin');
-  const isSuperAdmin = roles.includes('super_admin');
+  const isAdmin = roles.includes('admin');
 
   const loadMonths = useCallback(async () => {
     try {
@@ -185,7 +183,7 @@ function useStudioState() {
     setLoading(true);
     try {
       const me = await request<Member>('/auth/me');
-      if (!me.roles.some((role) => role === 'admin' || role === 'super_admin')) {
+      if (!me.roles.includes('admin')) {
         // Revoke the member session so its cookie can't restore it on reload.
         await request('/auth/logout', { method: 'POST', body: '{}' }, null).catch(() => undefined);
         endSession();
@@ -437,9 +435,9 @@ function useStudioState() {
       return true;
     });
 
-  const invite = (email: string, role: AdminRole, resend = false) =>
+  const invite = (email: string, resend = false) =>
     run('Unable to send the invitation.', async () => {
-      await request('/admin/team/invitations', { method: 'POST', body: JSON.stringify({ email, role }) });
+      await request('/admin/team/invitations', { method: 'POST', body: JSON.stringify({ email }) });
       toast.success(resend ? 'New invitation sent' : `Invitation sent to ${email}`, {
         description: resend ? 'The previous link no longer works.' : 'The link works once and expires in 7 days.',
       });
@@ -480,21 +478,21 @@ function useStudioState() {
       return true;
     });
 
-  const removeRole = async (person: TeamMember, role: AdminRole, label: string) => {
+  const removeAdmin = async (person: TeamMember) => {
     const name = person.displayName || person.email;
     if (
       !(await confirm({
-        title: `Remove ${label} from ${name}?`,
-        description: 'Their access ends immediately.',
-        confirmLabel: 'Remove role',
+        title: `Remove ${name} from the team?`,
+        description: 'They can no longer use the dashboard. Their member account stays.',
+        confirmLabel: 'Remove',
         destructive: true,
       }))
     ) {
       return;
     }
-    await run('Unable to remove the role.', async () => {
-      await request(`/admin/team/${person.id}/roles/${role}`, { method: 'DELETE' });
-      toast.success(`${label} removed from ${name}`);
+    await run('Unable to remove this admin.', async () => {
+      await request(`/admin/team/${person.id}`, { method: 'DELETE' });
+      toast.success(`${name} removed from the team`);
       await load();
     });
   };
@@ -553,7 +551,6 @@ function useStudioState() {
     member,
     roles,
     isAdmin,
-    isSuperAdmin,
     busy,
     loading,
     signInError,
@@ -585,7 +582,7 @@ function useStudioState() {
     importDays,
     invite,
     cancelInvitation,
-    removeRole,
+    removeAdmin,
     sendPasswordReset,
     confirm,
     confirmDialog,

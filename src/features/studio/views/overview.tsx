@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import { addDays, addMonths, daysInMonth, dayState, monthLabel, monthOf, parseDateKey, todayKey } from '@/lib/plan-dates';
 import { useStudio } from '@/features/studio/studio-provider';
-import { ROLE_LABELS, type MonthSummary, type View } from '@/features/studio/types';
+import type { MonthSummary, View } from '@/features/studio/types';
 import { Card, EmptyState, Gauge, greeting, initials, timeAgo } from '@/features/studio/studio-ui';
 import { PeopleCard } from '@/features/studio/views/people-card';
 import { DayStatePill } from '@/features/studio/views/plan-ui';
@@ -320,7 +320,6 @@ export function Overview() {
               <TableRow>
                 <TableHead>Person</TableHead>
                 <TableHead className="hidden md:table-cell">Email</TableHead>
-                <TableHead>Role</TableHead>
                 <TableHead className="hidden text-right sm:table-cell">Last active</TableHead>
               </TableRow>
             </TableHeader>
@@ -331,11 +330,6 @@ export function Overview() {
                     <Person name={person.displayName || person.email} dark />
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground md:table-cell">{person.email}</TableCell>
-                  <TableCell>
-                    <span className="inline-flex h-7 items-center rounded-full border px-2.5 text-[13px] font-medium">
-                      {person.roles.map((role) => ROLE_LABELS[role]).join(', ')}
-                    </span>
-                  </TableCell>
                   <TableCell className="hidden text-right tabular-nums text-muted-foreground sm:table-cell">
                     {person.lastLoginAt ? timeAgo(person.lastLoginAt) : 'Never'}
                   </TableCell>
@@ -345,17 +339,12 @@ export function Overview() {
                 <TableRow key={invitation.id} className="cursor-pointer" onClick={go('team')}>
                   <TableCell className="text-muted-foreground">Invited</TableCell>
                   <TableCell className="hidden text-muted-foreground md:table-cell">{invitation.email}</TableCell>
-                  <TableCell>
-                    <span className="inline-flex h-7 items-center rounded-full border border-dashed px-2.5 text-[13px] font-medium text-muted-foreground">
-                      {ROLE_LABELS[invitation.role]}
-                    </span>
-                  </TableCell>
                   <TableCell className={cn('hidden text-right sm:table-cell', invitation.expired ? 'text-destructive' : 'text-muted-foreground')}>
                     {invitation.expired ? 'Link expired' : `Sent ${timeAgo(invitation.createdAt)}`}
                   </TableCell>
                 </TableRow>
               ))}
-              {people.length + invites.length === 0 && <EmptyRow span={4} text="No one matches." />}
+              {people.length + invites.length === 0 && <EmptyRow span={3} text="No one matches." />}
             </TableBody>
           </Table>
         )}

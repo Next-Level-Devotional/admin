@@ -11,7 +11,6 @@ const API_BASE = '/backend';
 const HEADERS = { 'content-type': 'application/json', 'x-nld-client': 'web' };
 type Invitation = {
   email: string;
-  roleLabel: string;
   expiresAt: string;
   accountExists: boolean;
   minPasswordLength: number;
@@ -117,7 +116,7 @@ export default function AcceptInvitePage() {
 
         {invitation && (
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Join NDL Admin as <strong className="text-foreground">{invitation.roleLabel}</strong>.{' '}
+            Join NDL Admin as an admin.{' '}
             {invitation.accountExists
               ? 'You already have an account, so confirm it with your current password.'
               : `Create your sign-in below. Your password needs at least ${invitation.minPasswordLength} characters.`}
