@@ -9,7 +9,7 @@
  *                     date, so a 30-day series can begin on any date)
  *   title             required, up to 200 characters
  *   scripture         e.g. "Psalm 23:1-6"
- *   scripture_version KJV, AMPC, MSG, TPT, WEB or NLT (KJV when left empty)
+ *   scripture_version a short name from QUOTE_VERSIONS, e.g. KJV, NET or YOR (KJV when left empty)
  *   key_verse         the words of the scripture, quoted at the top of the devotion
  *   body              the devotional text; each line becomes a paragraph
  *   practical_next_steps  one step per line; members answer them in their journal

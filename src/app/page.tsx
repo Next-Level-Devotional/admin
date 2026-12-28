@@ -3,7 +3,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { AndroidDownload, Screen, SiteFooter, StoreBadges } from '@/features/site/site-chrome';
 import { SiteHeader } from '@/features/site/site-header';
-import { quoteVersion } from '@/lib/scripture';
 import { cn } from '@/lib/utils';
 
 /** The public website's home page (the admin studio lives on the admin address). */
@@ -155,9 +154,6 @@ export default async function HomePage() {
       <p className="mt-7 max-w-lg leading-7 text-white/65">
         Today’s devotion. Read it, hear it read aloud, and write your reflection on the day’s next steps in the Next Level Devotional app.
       </p>
-      {today.keyVerse && quoteVersion(today.version)?.notice ? (
-        <p className="mt-6 max-w-lg text-xs leading-5 text-white/45">{quoteVersion(today.version)?.notice}</p>
-      ) : null}
     </>
   ) : (
     <>

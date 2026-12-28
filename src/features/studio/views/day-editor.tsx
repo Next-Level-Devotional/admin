@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ChevronsUpDown,
   EllipsisVertical,
   EyeOff,
   ImagePlus,
@@ -24,7 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { bodyDocumentToText, textToParagraphs } from '@/lib/devotion-import';
@@ -33,13 +34,14 @@ import { cn } from '@/lib/utils';
 import { useStudio } from '@/features/studio/studio-provider';
 import type { DayInput, PlanDay } from '@/features/studio/types';
 import { DayStatePill } from '@/features/studio/views/plan-ui';
-import { findScripture, QUOTE_VERSIONS, quoteVersion, type ScriptureRef } from '@/lib/scripture';
+import { findScripture, QUOTE_VERSIONS, type ScriptureRef } from '@/lib/scripture';
 import { PassageBody, ScriptureFound, ScriptureText } from '@/features/studio/views/scripture-ui';
 
 type DayForm = {
   title: string;
   scriptureReference: string;
   scriptureVersion: string;
+  /** Kept from days written before the verse box was removed; no longer typed. */
   keyVerse: string;
   body: string;
   reflectionPrompt: string;
@@ -78,7 +80,8 @@ const formFromDay = (day: PlanDay | undefined): DayForm => {
   return {
     title: day?.title ?? '',
     scriptureReference: day?.scriptureReference ?? '',
-    scriptureVersion: day?.scriptureVersion ?? 'KJV',
+    // Days saved with a translation that is no longer offered fall back to the KJV.
+    scriptureVersion: QUOTE_VERSIONS.find((version) => version.id === day?.scriptureVersion)?.id ?? 'KJV',
     keyVerse: day?.keyVerse ?? '',
     body,
     reflectionPrompt: day?.reflectionPrompt ?? '',
@@ -101,7 +104,7 @@ const toInput = (form: DayForm): DayInput => {
     // Shown under the title in the app's lists; the first reference in the text when left empty.
     scriptureReference: orNull(form.scriptureReference) ?? findScripture(form.body)[0]?.label ?? null,
     keyVerse: orNull(form.keyVerse),
-    scriptureVersion: form.keyVerse.trim() ? form.scriptureVersion : null,
+    scriptureVersion: form.scriptureVersion,
     bodyDocument: paragraphs.length ? { paragraphs } : null,
     youtubeUrl: orNull(form.youtubeUrl),
     imageUrl: orNull(form.imageUrl),
@@ -349,36 +352,14 @@ function DayEditor({
                 <p className="text-sm font-medium">Scripture</p>
                 <p className="text-[13px] text-muted-foreground">The Bible verse the day is built on, and the translation it is quoted from.</p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,240px)]">
                 <Field label="Reference" htmlFor="day-scripture">
                   <Input id="day-scripture" value={form.scriptureReference} onChange={set('scriptureReference')} maxLength={300} className="h-10" placeholder="Luke 1:37" />
                 </Field>
                 <Field label="Translation" htmlFor="day-version">
-                  <Select value={form.scriptureVersion} onValueChange={(value) => setForm((current) => ({ ...current, scriptureVersion: value }))}>
-                    <SelectTrigger id="day-version" className="h-10">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {QUOTE_VERSIONS.map((version) => (
-                        <SelectItem key={version.id} value={version.id}>
-                          {version.id} · {version.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <TranslationPicker value={form.scriptureVersion} onChange={(value) => setForm((current) => ({ ...current, scriptureVersion: value }))} />
                 </Field>
               </div>
-              <Field label="Verse" htmlFor="day-key-verse" description="The words of the verse. Shown at the top of the devotion and on the app’s Today screen.">
-                <Textarea
-                  id="day-key-verse"
-                  value={form.keyVerse}
-                  onChange={set('keyVerse')}
-                  rows={3}
-                  maxLength={2000}
-                  className="text-base leading-7 md:text-base"
-                  placeholder="For with God nothing shall be impossible."
-                />
-              </Field>
             </div>
             <Field label="Devotional" htmlFor="day-body" description="The day’s teaching. Write Bible references like John 3:16 in the text; members can tap them to read the verses." hint={<span className="tabular-nums">{words} words. Start a new paragraph with a blank line.</span>}>
               <Textarea
@@ -455,6 +436,52 @@ function DayEditor({
   );
 }
 
+const LANGUAGES = [...new Set(QUOTE_VERSIONS.map((version) => version.language))];
+
+/** A button showing the day's translation; it opens a list to search by name or short name. */
+function TranslationPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const current = QUOTE_VERSIONS.find((version) => version.id === value);
+  return (
+    <>
+      <button
+        type="button"
+        id="day-version"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-foreground/30 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span className="truncate">{current ? `${current.id} · ${current.name}` : 'Choose a translation'}</span>
+        <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+      </button>
+      <CommandDialog open={open} onOpenChange={setOpen}>
+        <CommandInput placeholder="Search translations, e.g. NET or Yoruba" />
+        <CommandList>
+          <CommandEmpty>No translation by that name.</CommandEmpty>
+          {LANGUAGES.map((language) => (
+            <CommandGroup key={language} heading={language}>
+              {QUOTE_VERSIONS.filter((version) => version.language === language).map((version) => (
+                <CommandItem
+                  key={version.id}
+                  value={`${version.id} ${version.name} ${version.language}`}
+                  onSelect={() => {
+                    onChange(version.id);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="w-10 font-semibold">{version.id}</span>
+                  {version.name}
+                  {version.id === value && <Check className="ml-auto" />}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </CommandDialog>
+    </>
+  );
+}
+
 function Field({
   label,
   htmlFor,
@@ -472,7 +499,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid content-start gap-2">
+    <div className="grid min-w-0 content-start gap-2">
       <Label htmlFor={htmlFor} className="flex items-center gap-1.5">
         {label}
         {optional && <span className="font-normal text-muted-foreground">(optional)</span>}
@@ -547,7 +574,6 @@ function PhonePreview({ date, draft, framed = true }: { date: string; draft: Day
   const verse = draft.keyVerse.trim();
   const steps = lines(draft.reflectionPrompt);
   const further = findScripture(draft.furtherStudy);
-  const notice = verse ? quoteVersion(draft.scriptureVersion)?.notice : null;
   const [open, setOpen] = useState<ScriptureRef | null>(null);
   const screen = (
     <div className="relative h-full overflow-y-auto bg-[#F8F5ED] text-[#1F2937] scrollbar-none">
@@ -624,7 +650,6 @@ function PhonePreview({ date, draft, framed = true }: { date: string; draft: Day
             YouTube video
           </div>
         )}
-        {notice && <p className="mt-4 text-[10px] leading-snug text-[#8797A7]">{notice}</p>}
       </div>
       {open && (
         // What a member sees after tapping a scripture: the passage over the reading, closed with Done.

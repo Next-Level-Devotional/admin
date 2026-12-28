@@ -24,7 +24,7 @@ const COLUMN_GUIDE: Array<[string, string, boolean]> = [
   ['date', '2026-12-05, or use “day” with 1, 2, 3… counted from the start date you pick', true],
   ['title', 'The day’s title', true],
   ['scripture', 'The day’s scripture, e.g. Luke 1:37', false],
-  ['scripture_version', 'KJV, AMPC, MSG, TPT, WEB or NLT. KJV when empty.', false],
+  ['scripture_version', 'The short name, e.g. KJV, NET, BSB or YOR. KJV when empty.', false],
   ['key_verse', 'The words of that scripture, quoted at the top of the devotion', false],
   ['body', 'The devotional, with its scriptures. A blank line starts a new paragraph.', false],
   ['practical_next_steps', 'One step per line. Members write their reflection on them.', false],
