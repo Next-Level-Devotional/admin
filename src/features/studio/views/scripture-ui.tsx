@@ -56,15 +56,19 @@ export function PassageBody({ scripture, className }: { scripture: ScriptureRef;
  * The references found in what is being written. Each one can be opened to
  * check it is the passage meant; anything not listed stays plain text.
  */
-export function ScriptureFound({ text }: { text: string }) {
+export function ScriptureFound({
+  text,
+  emptyHint = 'Write references like John 3:16 or Psalm 23:1–3 in the text. Members can tap them in the app to read the passage.',
+}: {
+  text: string;
+  emptyHint?: string;
+}) {
   const refs = findScripture(text);
   const [open, setOpen] = useState<string | null>(null);
   const active = refs.find((ref) => ref.label === open) ?? null;
   if (!refs.length) {
     return (
-      <p className="text-xs text-muted-foreground">
-        Write references like John 3:16 or Psalm 23:1–3 in the text. Members can tap them in the app to read the passage.
-      </p>
+      <p className="text-xs text-muted-foreground">{emptyHint}</p>
     );
   }
   return (

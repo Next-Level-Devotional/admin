@@ -4,12 +4,15 @@ export type Day = {
   title: string;
   scriptureReference: string | null;
   keyVerse: string | null;
+  scriptureVersion: string | null;
   bodyDocument: Record<string, unknown> | null;
   youtubeUrl: string | null;
   imageUrl: string | null;
   videoUrl: string | null;
   prayer: string | null;
   reflectionPrompt: string | null;
+  confession: string | null;
+  furtherStudy: string | null;
   releaseAt: string | null;
 };
 
@@ -137,10 +140,13 @@ export type DayInput = {
   title: string;
   scriptureReference: string | null;
   keyVerse: string | null;
+  scriptureVersion: string | null;
   bodyDocument: { paragraphs: string[] } | null;
   youtubeUrl: string | null;
   imageUrl: string | null;
   videoUrl: string | null;
   prayer: string | null;
   reflectionPrompt: string | null;
+  confession: string | null;
+  furtherStudy: string | null;
 };

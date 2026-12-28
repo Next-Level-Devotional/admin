@@ -193,6 +193,43 @@ export const BIBLE_VERSIONS = [
 
 export type BibleVersionId = (typeof BIBLE_VERSIONS)[number]['id'];
 
+/**
+ * The translations a day's Scripture can be quoted in, with the credit line
+ * each publisher asks for. KJV and WEB are public domain and need none.
+ */
+export const QUOTE_VERSIONS = [
+  { id: 'KJV', name: 'King James Version', notice: null },
+  {
+    id: 'AMPC',
+    name: 'Amplified Bible, Classic Edition',
+    notice:
+      'Scripture quotations taken from the Amplified® Bible, Classic Edition (AMPC), Copyright © 1954, 1958, 1962, 1964, 1965, 1987 by The Lockman Foundation. Used by permission. www.lockman.org',
+  },
+  {
+    id: 'MSG',
+    name: 'The Message',
+    notice:
+      'Scripture quotations marked MSG are taken from THE MESSAGE, copyright © 1993, 2002, 2018 by Eugene H. Peterson. Used by permission of NavPress. All rights reserved. Represented by Tyndale House Publishers, Inc.',
+  },
+  {
+    id: 'TPT',
+    name: 'The Passion Translation',
+    notice:
+      'Scripture quotations marked TPT are from The Passion Translation®. Copyright © 2017, 2018, 2020 by Passion & Fire Ministries, Inc. Used by permission. All rights reserved. ThePassionTranslation.com.',
+  },
+  { id: 'WEB', name: 'World English Bible', notice: null },
+  {
+    id: 'NLT',
+    name: 'New Living Translation',
+    notice:
+      'Scripture quotations marked NLT are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved.',
+  },
+] as const;
+
+export type QuoteVersionId = (typeof QUOTE_VERSIONS)[number]['id'];
+
+export const quoteVersion = (id: string | null | undefined) => QUOTE_VERSIONS.find((version) => version.id === id);
+
 /** The version the admin uses, and the app's starting choice. */
 export const DEFAULT_TRANSLATION: BibleVersionId = 'eng_kjv';
 const API = 'https://bible.helloao.org/api';

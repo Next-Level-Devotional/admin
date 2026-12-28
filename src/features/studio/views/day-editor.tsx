@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { bodyDocumentToText, textToParagraphs } from '@/lib/devotion-import';
@@ -32,57 +33,83 @@ import { cn } from '@/lib/utils';
 import { useStudio } from '@/features/studio/studio-provider';
 import type { DayInput, PlanDay } from '@/features/studio/types';
 import { DayStatePill } from '@/features/studio/views/plan-ui';
-import { findScripture, type ScriptureRef } from '@/lib/scripture';
+import { findScripture, QUOTE_VERSIONS, quoteVersion, type ScriptureRef } from '@/lib/scripture';
 import { PassageBody, ScriptureFound, ScriptureText } from '@/features/studio/views/scripture-ui';
 
 type DayForm = {
   title: string;
+  scriptureReference: string;
+  scriptureVersion: string;
   keyVerse: string;
   body: string;
   reflectionPrompt: string;
+  prayer: string;
+  confession: string;
+  furtherStudy: string;
   youtubeUrl: string;
   imageUrl: string;
   videoUrl: string;
 };
 
 /**
- * Scripture and prayer live inside the devotional text. Days written before
- * that kept them in their own fields; those are folded into the text here.
+ * Splits the devotional text from its prayer. Days written before the prayer
+ * had its own box kept it at the end of the text after a "Prayer" line, and
+ * may open with a line that only names the day's scripture.
  */
-function combinedBody(day: PlanDay | undefined) {
-  let body = bodyDocumentToText(day?.bodyDocument);
+function splitBody(day: PlanDay | undefined) {
+  const paragraphs = textToParagraphs(bodyDocumentToText(day?.bodyDocument));
   const scripture = day?.scriptureReference?.trim();
-  if (scripture && !body.includes(scripture)) body = body ? `${scripture}\n\n${body}` : scripture;
-  const prayer = day?.prayer?.trim();
-  if (prayer && !body.includes(prayer)) body = body ? `${body}\n\nPrayer\n\n${prayer}` : prayer;
-  return body;
+  if (scripture && paragraphs[0]?.trim() === scripture) paragraphs.shift();
+  const prayer: string[] = [];
+  // "Prayer", "Prayer:" or "Prayer: Lord…", but not "Prayer is…".
+  const heading = paragraphs.findIndex((text) => /^prayer\s*(?::.*)?$/i.test(text.trim()));
+  if (heading >= 0) {
+    const first = /^prayer\s*:?\s*(.*)$/i.exec(paragraphs[heading].trim())?.[1];
+    if (first) prayer.push(first);
+    prayer.push(...paragraphs.splice(heading).slice(1));
+  }
+  const kept = day?.prayer?.trim();
+  if (kept && !prayer.join('\n').includes(kept)) prayer.push(kept);
+  return { body: paragraphs.join('\n\n'), prayer: prayer.join('\n\n') };
 }
 
-const formFromDay = (day: PlanDay | undefined): DayForm => ({
-  title: day?.title ?? '',
-  keyVerse: day?.keyVerse ?? '',
-  body: combinedBody(day),
-  reflectionPrompt: day?.reflectionPrompt ?? '',
-  youtubeUrl: day?.youtubeUrl ?? '',
-  imageUrl: day?.imageUrl ?? '',
-  videoUrl: day?.videoUrl ?? '',
-});
+const formFromDay = (day: PlanDay | undefined): DayForm => {
+  const { body, prayer } = splitBody(day);
+  return {
+    title: day?.title ?? '',
+    scriptureReference: day?.scriptureReference ?? '',
+    scriptureVersion: day?.scriptureVersion ?? 'KJV',
+    keyVerse: day?.keyVerse ?? '',
+    body,
+    reflectionPrompt: day?.reflectionPrompt ?? '',
+    prayer,
+    confession: day?.confession ?? '',
+    furtherStudy: day?.furtherStudy ?? '',
+    youtubeUrl: day?.youtubeUrl ?? '',
+    imageUrl: day?.imageUrl ?? '',
+    videoUrl: day?.videoUrl ?? '',
+  };
+};
 
 const orNull = (value: string) => value.trim() || null;
+const lines = (text: string) => text.split('\n').map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()).filter(Boolean);
 
 const toInput = (form: DayForm): DayInput => {
   const paragraphs = textToParagraphs(form.body);
   return {
     title: form.title.trim(),
-    // The first reference doubles as the day's subtitle in the app's lists.
-    scriptureReference: findScripture(form.body)[0]?.label ?? null,
+    // Shown under the title in the app's lists; the first reference in the text when left empty.
+    scriptureReference: orNull(form.scriptureReference) ?? findScripture(form.body)[0]?.label ?? null,
     keyVerse: orNull(form.keyVerse),
+    scriptureVersion: form.keyVerse.trim() ? form.scriptureVersion : null,
     bodyDocument: paragraphs.length ? { paragraphs } : null,
     youtubeUrl: orNull(form.youtubeUrl),
     imageUrl: orNull(form.imageUrl),
     videoUrl: orNull(form.videoUrl),
-    prayer: null,
+    prayer: orNull(form.prayer),
     reflectionPrompt: orNull(form.reflectionPrompt),
+    confession: orNull(form.confession),
+    furtherStudy: orNull(form.furtherStudy),
   };
 };
 
@@ -158,7 +185,7 @@ function DayEditor({
   const dirty = JSON.stringify(form) !== initial;
   const state = dayState(day);
   const published = state === 'live' || state === 'scheduled';
-  const hasExtras = Boolean(day?.youtubeUrl || day?.imageUrl || day?.videoUrl);
+  const hasExtras = Boolean(day?.imageUrl || day?.videoUrl);
   // Days that have passed are read-only: they can be read but not written or changed.
   const locked = date < todayKey();
 
@@ -314,44 +341,92 @@ function DayEditor({
               locked && '[&_input:disabled]:opacity-100 [&_textarea:disabled]:opacity-100 [&_input::placeholder]:opacity-0 [&_textarea::placeholder]:opacity-0',
             )}
           >
-            <Field label="Title" htmlFor="day-title">
+            <Field label="Title" htmlFor="day-title" description="The name of the day’s devotion, shown at the top of the page.">
               <Input id="day-title" value={form.title} onChange={set('title')} maxLength={200} required className="h-11 text-base md:text-base" placeholder="Planted by the water" />
             </Field>
-            <Field label="Key verse" htmlFor="day-key-verse" hint="Quoted big at the top of the app’s Today screen. One verse is best.">
-              <Textarea
-                id="day-key-verse"
-                value={form.keyVerse}
-                onChange={set('keyVerse')}
-                rows={2}
-                maxLength={500}
-                className="text-base leading-7 md:text-base"
-                placeholder="For with God nothing shall be impossible."
-              />
-            </Field>
-            <Field label="Devotional" htmlFor="day-body" hint={<span className="tabular-nums">{words} words. Start a new paragraph with a blank line.</span>}>
+            <div className="grid gap-4 rounded-lg border p-4">
+              <div className="grid gap-0.5">
+                <p className="text-sm font-medium">Scripture</p>
+                <p className="text-[13px] text-muted-foreground">The Bible verse the day is built on, and the translation it is quoted from.</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
+                <Field label="Reference" htmlFor="day-scripture">
+                  <Input id="day-scripture" value={form.scriptureReference} onChange={set('scriptureReference')} maxLength={300} className="h-10" placeholder="Luke 1:37" />
+                </Field>
+                <Field label="Translation" htmlFor="day-version">
+                  <Select value={form.scriptureVersion} onValueChange={(value) => setForm((current) => ({ ...current, scriptureVersion: value }))}>
+                    <SelectTrigger id="day-version" className="h-10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {QUOTE_VERSIONS.map((version) => (
+                        <SelectItem key={version.id} value={version.id}>
+                          {version.id} · {version.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              <Field label="Verse" htmlFor="day-key-verse" description="The words of the verse. Shown at the top of the devotion and on the app’s Today screen.">
+                <Textarea
+                  id="day-key-verse"
+                  value={form.keyVerse}
+                  onChange={set('keyVerse')}
+                  rows={3}
+                  maxLength={2000}
+                  className="text-base leading-7 md:text-base"
+                  placeholder="For with God nothing shall be impossible."
+                />
+              </Field>
+            </div>
+            <Field label="Devotional" htmlFor="day-body" description="The day’s teaching. Write Bible references like John 3:16 in the text; members can tap them to read the verses." hint={<span className="tabular-nums">{words} words. Start a new paragraph with a blank line.</span>}>
               <Textarea
                 id="day-body"
                 value={form.body}
                 onChange={set('body')}
                 rows={18}
                 className="min-h-[26rem] resize-y text-base leading-7 md:text-base"
-                placeholder={'Write the devotional here, with its scriptures and prayer.\n\n“Blessed is the one … whose delight is in the law of the Lord” (Psalm 1:1–2).\n\nPrayer: Lord, plant me by your streams.'}
+                placeholder={'Write the devotional here, with its scriptures.\n\n“Blessed is the one … whose delight is in the law of the Lord” (Psalm 1:1–2).'}
               />
               <ScriptureFound text={form.body} />
             </Field>
-            <Field label="Reflection question" htmlFor="day-reflection">
-              <Textarea id="day-reflection" value={form.reflectionPrompt} onChange={set('reflectionPrompt')} rows={3} className="text-base leading-7 md:text-base" placeholder="Where do you need rest today?" />
+            <Field
+              label="Practical next steps"
+              htmlFor="day-steps"
+              description="Simple things to do today. Members read them, then write their reflection in the journal."
+              hint="One step per line."
+            >
+              <Textarea
+                id="day-steps"
+                value={form.reflectionPrompt}
+                onChange={set('reflectionPrompt')}
+                rows={4}
+                maxLength={4000}
+                className="text-base leading-7 md:text-base"
+                placeholder={'Write down one worry and give it to God.\nThank Him for one thing before you sleep.'}
+              />
+            </Field>
+            <Field label="Prayer" htmlFor="day-prayer" description="A prayer members can pray after reading.">
+              <Textarea id="day-prayer" value={form.prayer} onChange={set('prayer')} rows={4} maxLength={10000} className="text-base leading-7 md:text-base" placeholder="Lord, plant me by your streams…" />
+            </Field>
+            <Field label="Confession" htmlFor="day-confession" description="A short declaration of faith for members to say aloud.">
+              <Textarea id="day-confession" value={form.confession} onChange={set('confession')} rows={3} maxLength={4000} className="text-base leading-7 md:text-base" placeholder="I am planted by the water. I will not fear when heat comes." />
+            </Field>
+            <Field label="Further study" htmlFor="day-further" description="More scriptures to read on the day’s topic.">
+              <Textarea id="day-further" value={form.furtherStudy} onChange={set('furtherStudy')} rows={3} maxLength={2000} className="text-base leading-7 md:text-base" placeholder={'Jeremiah 17:7–8\nPsalm 92:12–15'} />
+              <ScriptureFound text={form.furtherStudy} emptyHint="List the scriptures to read next, one per line. Members can tap each one in the app." />
+            </Field>
+            <Field label="YouTube link" htmlFor="day-youtube" optional description="A video for the day, played at the end of the devotion.">
+              <Input id="day-youtube" type="url" value={form.youtubeUrl} onChange={set('youtubeUrl')} className="h-10" placeholder="https://youtu.be/…" />
             </Field>
 
             <details className="group border-t pt-5" open={hasExtras || undefined}>
               <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                 <ChevronRight className="size-4 text-muted-foreground transition-transform duration-150 group-open:rotate-90" />
-                Video and image
+                Image and uploaded video
               </summary>
               <div className="grid gap-8 pt-6">
-                <Field label="YouTube link" htmlFor="day-youtube" optional>
-                  <Input id="day-youtube" type="url" value={form.youtubeUrl} onChange={set('youtubeUrl')} className="h-10" placeholder="https://youtu.be/…" />
-                </Field>
                 <div className="grid gap-6 sm:grid-cols-2">
                   <MediaField kind="image" value={form.imageUrl} uploading={uploading === 'image'} onChange={(value) => setForm({ ...form, imageUrl: value })} onFile={(file) => upload('image', file)} />
                   <MediaField kind="video" value={form.videoUrl} uploading={uploading === 'video'} onChange={(value) => setForm({ ...form, videoUrl: value })} onFile={(file) => upload('video', file)} />
@@ -384,12 +459,15 @@ function Field({
   label,
   htmlFor,
   optional,
+  description,
   hint,
   children,
 }: {
   label: React.ReactNode;
   htmlFor: string;
   optional?: boolean;
+  /** What the box is for, under its label. */
+  description?: string;
   hint?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -399,6 +477,7 @@ function Field({
         {label}
         {optional && <span className="font-normal text-muted-foreground">(optional)</span>}
       </Label>
+      {description && <p className="-mt-1 text-[13px] text-muted-foreground">{description}</p>}
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
@@ -464,7 +543,11 @@ function MediaField({
 
 function PhonePreview({ date, draft, framed = true }: { date: string; draft: DayForm; framed?: boolean }) {
   const paragraphs = textToParagraphs(draft.body);
-  const first = findScripture(draft.body)[0];
+  const reference = draft.scriptureReference.trim() || findScripture(draft.body)[0]?.label;
+  const verse = draft.keyVerse.trim();
+  const steps = lines(draft.reflectionPrompt);
+  const further = findScripture(draft.furtherStudy);
+  const notice = verse ? quoteVersion(draft.scriptureVersion)?.notice : null;
   const [open, setOpen] = useState<ScriptureRef | null>(null);
   const screen = (
     <div className="relative h-full overflow-y-auto bg-[#F8F5ED] text-[#1F2937] scrollbar-none">
@@ -479,11 +562,16 @@ function PhonePreview({ date, draft, framed = true }: { date: string; draft: Day
         <h3 className="mt-1 font-display text-[22px] font-extrabold leading-tight tracking-[-0.01em] text-[#0B1F3B]">
           {draft.title || <span className="text-[#8797A7]">Untitled day</span>}
         </h3>
-        {first && <p className="mt-1 text-xs font-semibold text-[#536274]">{first.label}</p>}
-        {draft.keyVerse.trim() && (
-          <blockquote className="mt-3 border-l-[3px] border-[#EF2D3D] pl-3 text-[14px] font-semibold leading-snug text-[#0B1F3B]">
-            {draft.keyVerse.trim()}
-          </blockquote>
+        {(reference || verse) && (
+          <div className="mt-3 rounded-xl bg-white p-3">
+            {reference && (
+              <p className="text-[11px] font-bold text-[#0B1F3B]">
+                {reference}
+                {verse && <span className="font-semibold text-[#536274]"> · {draft.scriptureVersion}</span>}
+              </p>
+            )}
+            {verse && <p className="mt-1 text-[14px] font-semibold leading-snug text-[#0B1F3B]">{verse}</p>}
+          </div>
         )}
         <div className="mt-4 grid gap-3 text-[13px] leading-relaxed">
           {paragraphs.length ? (
@@ -496,12 +584,47 @@ function PhonePreview({ date, draft, framed = true }: { date: string; draft: Day
             <p className="text-[#8797A7]">The devotional appears here as you type.</p>
           )}
         </div>
-        {draft.reflectionPrompt && (
-          <div className="mt-3 rounded-xl border border-[#E5E7EB] p-3">
-            <p className="text-[11px] font-bold text-[#0B1F3B]">Reflect</p>
-            <p className="mt-1 text-[13px] leading-relaxed">{draft.reflectionPrompt}</p>
+        {steps.length > 0 && (
+          <div className="mt-4 rounded-xl border border-[#E5E7EB] p-3">
+            <p className="text-[11px] font-bold text-[#0B1F3B]">Practical next steps</p>
+            <ul className="mt-1 grid list-disc gap-1 pl-4 text-[13px] leading-relaxed">
+              {steps.map((step, index) => (
+                <li key={index}>{step}</li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[12px] font-bold text-[#C41B29]">Write your reflection</p>
           </div>
         )}
+        {draft.prayer.trim() && (
+          <div className="mt-3 rounded-xl bg-[#0B1F3B] p-3 text-white">
+            <p className="text-[11px] font-bold">Prayer</p>
+            <p className="mt-1 whitespace-pre-line text-[13px] italic leading-relaxed">{draft.prayer.trim()}</p>
+          </div>
+        )}
+        {draft.confession.trim() && (
+          <div className="mt-3 rounded-xl border-l-[3px] border-[#EF2D3D] bg-white p-3">
+            <p className="text-[11px] font-bold text-[#0B1F3B]">Confession</p>
+            <p className="mt-1 whitespace-pre-line text-[13px] font-semibold leading-relaxed text-[#0B1F3B]">{draft.confession.trim()}</p>
+          </div>
+        )}
+        {further.length > 0 && (
+          <div className="mt-3">
+            <p className="text-[11px] font-bold text-[#0B1F3B]">Further study</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {further.map((ref) => (
+                <button key={ref.label} type="button" onClick={() => setOpen(ref)} className="rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold text-[#0B1F3B]">
+                  {ref.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {draft.youtubeUrl.trim() && (
+          <div className="mt-3 flex aspect-video items-center justify-center rounded-xl bg-[#0B1F3B] text-[12px] font-semibold text-white">
+            YouTube video
+          </div>
+        )}
+        {notice && <p className="mt-4 text-[10px] leading-snug text-[#8797A7]">{notice}</p>}
       </div>
       {open && (
         // What a member sees after tapping a scripture: the passage over the reading, closed with Done.

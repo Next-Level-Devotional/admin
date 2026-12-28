@@ -9,10 +9,13 @@
  *                     date, so a 30-day series can begin on any date)
  *   title             required, up to 200 characters
  *   scripture         e.g. "Psalm 23:1-6"
- *   key_verse         one verse, quoted big on the app's Today screen
+ *   scripture_version KJV, AMPC, MSG, TPT, WEB or NLT (KJV when left empty)
+ *   key_verse         the words of the scripture, quoted at the top of the devotion
  *   body              the devotional text; each line becomes a paragraph
+ *   practical_next_steps  one step per line; members answer them in their journal
  *   prayer
- *   reflection_prompt
+ *   confession
+ *   further_study     scripture references, one per line
  *   youtube_url       https://www.youtube.com/watch?v=… or https://youtu.be/…
  *   image_url         https://…
  *   video_url         https://…
@@ -22,17 +25,20 @@ import { addDays, todayKey } from './plan-dates';
 
 /** The most days one import can save, matching the API. */
 const MAX_IMPORT_DAYS = 100;
-import { findScripture } from './scripture';
+import { findScripture, QUOTE_VERSIONS } from './scripture';
 
 export const IMPORT_COLUMNS = [
   'date',
   'day',
   'title',
   'scripture',
+  'scripture_version',
   'key_verse',
   'body',
+  'practical_next_steps',
   'prayer',
-  'reflection_prompt',
+  'confession',
+  'further_study',
   'youtube_url',
   'image_url',
   'video_url',
@@ -58,6 +64,10 @@ const ALIASES: Record<string, Column> = {
   scripturereference: 'scripture',
   verse: 'scripture',
   bible_verse: 'scripture',
+  scripture_version: 'scripture_version',
+  version: 'scripture_version',
+  translation: 'scripture_version',
+  bible_version: 'scripture_version',
   key_verse: 'key_verse',
   keyverse: 'key_verse',
   memory_verse: 'key_verse',
@@ -67,11 +77,19 @@ const ALIASES: Record<string, Column> = {
   devotional: 'body',
   devotional_text: 'body',
   content: 'body',
+  practical_next_steps: 'practical_next_steps',
+  next_steps: 'practical_next_steps',
+  steps: 'practical_next_steps',
+  reflection_prompt: 'practical_next_steps',
+  reflectionprompt: 'practical_next_steps',
+  reflection: 'practical_next_steps',
+  reflection_question: 'practical_next_steps',
   prayer: 'prayer',
-  reflection_prompt: 'reflection_prompt',
-  reflectionprompt: 'reflection_prompt',
-  reflection: 'reflection_prompt',
-  reflection_question: 'reflection_prompt',
+  confession: 'confession',
+  confessions: 'confession',
+  further_study: 'further_study',
+  furtherstudy: 'further_study',
+  further_reading: 'further_study',
   youtube_url: 'youtube_url',
   youtubeurl: 'youtube_url',
   youtube: 'youtube_url',
@@ -90,9 +108,12 @@ export type DayPayload = {
   title: string;
   scriptureReference: string | null;
   keyVerse: string | null;
+  scriptureVersion: string | null;
   bodyDocument: { paragraphs: string[] } | null;
   prayer: string | null;
   reflectionPrompt: string | null;
+  confession: string | null;
+  furtherStudy: string | null;
   youtubeUrl: string | null;
   imageUrl: string | null;
   videoUrl: string | null;
@@ -239,15 +260,22 @@ function buildRow(source: number, values: Partial<Record<Column, string>>, start
 
   const scripture = get('scripture');
   if (scripture.length > 300) errors.push('Scripture is longer than 300 characters.');
+  const version = (get('scripture_version') || 'KJV').toUpperCase();
+  if (!QUOTE_VERSIONS.some((item) => item.id === version)) {
+    errors.push(`Translation must be one of ${QUOTE_VERSIONS.map((item) => item.id).join(', ')} (got “${get('scripture_version')}”).`);
+  }
   const keyVerse = get('key_verse');
-  if (keyVerse.length > 500) errors.push('Key verse is longer than 500 characters.');
+  if (keyVerse.length > 2_000) errors.push('Key verse is longer than 2,000 characters.');
 
-  // Scripture and prayer columns join the devotional text, as in the editor.
   const paragraphs = textToParagraphs(values.body ?? '');
+  const steps = get('practical_next_steps');
+  if (steps.length > 4_000) errors.push('Practical next steps are longer than 4,000 characters.');
   const prayer = get('prayer');
   if (prayer.length > 10_000) errors.push('Prayer is longer than 10,000 characters.');
-  const reflection = get('reflection_prompt');
-  if (reflection.length > 2_000) errors.push('Reflection prompt is longer than 2,000 characters.');
+  const confession = get('confession');
+  if (confession.length > 4_000) errors.push('Confession is longer than 4,000 characters.');
+  const furtherStudy = get('further_study');
+  if (furtherStudy.length > 2_000) errors.push('Further study is longer than 2,000 characters.');
 
   const youtube = get('youtube_url');
   if (youtube && !YOUTUBE_PATTERN.test(youtube)) {
@@ -258,22 +286,20 @@ function buildRow(source: number, values: Partial<Record<Column, string>>, start
   const video = get('video_url');
   if (video && !HTTPS_PATTERN.test(video)) errors.push('Video URL must start with https://.');
 
-  const joined = paragraphs.join('\n');
-  if (scripture && !joined.includes(scripture)) paragraphs.unshift(scripture);
-  if (prayer && !joined.includes(prayer)) paragraphs.push('Prayer', ...textToParagraphs(prayer));
-  const firstReference = findScripture(paragraphs.join('\n'))[0]?.label ?? (scripture || null);
-
   return {
     source,
     errors,
     day: {
       date,
       title,
-      scriptureReference: firstReference,
+      scriptureReference: scripture || findScripture(paragraphs.join('\n'))[0]?.label || null,
       keyVerse: keyVerse || null,
+      scriptureVersion: keyVerse ? version : null,
       bodyDocument: paragraphs.length ? { paragraphs } : null,
-      prayer: null,
-      reflectionPrompt: reflection || null,
+      prayer: prayer || null,
+      reflectionPrompt: steps || null,
+      confession: confession || null,
+      furtherStudy: furtherStudy || null,
       youtubeUrl: youtube || null,
       imageUrl: image || null,
       videoUrl: video || null,
