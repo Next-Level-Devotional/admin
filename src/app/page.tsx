@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { AndroidDownload, Screen, SiteFooter, StoreBadges } from '@/features/site/site-chrome';
 import { SiteHeader } from '@/features/site/site-header';
+import { quoteVersion } from '@/lib/scripture';
 import { cn } from '@/lib/utils';
 
 /** The public website's home page (the admin studio lives on the admin address). */
@@ -47,9 +48,9 @@ const FEATURES = [
   {
     part: 'question',
     size: [1126, 400],
-    title: 'A question to reflect on',
-    text: 'Answer it in a private journal that stays on your phone, then pray the day’s prayer.',
-    alt: 'The day’s reflection question in the journal',
+    title: 'Next steps to reflect on',
+    text: 'Write your reflection on the day’s practical next steps in a private journal that stays on your phone.',
+    alt: 'The day’s next steps in the journal',
     tile: 'bg-[#F4F5F7] lg:col-span-2',
   },
   {
@@ -68,7 +69,7 @@ const PREMIUM = [
   'The days you read stay open after it ends',
 ];
 
-type Day = { dayNumber: number; title: string; reference: string | null; keyVerse: string | null };
+type Day = { dayNumber: number; title: string; reference: string | null; keyVerse: string | null; version: string | null };
 type Month = { name: string; weekday: string; todayNumber: number; today: Day | null; days: Day[] };
 
 /** This month's devotions released so far, newest first, and today's. */
@@ -93,6 +94,7 @@ async function thisMonth(): Promise<Month | null> {
           title: string;
           scriptureReference: string | null;
           keyVerse?: string | null;
+          scriptureVersion?: string | null;
           access: string;
         }[];
       };
@@ -106,6 +108,7 @@ async function thisMonth(): Promise<Month | null> {
           title: day.title,
           reference: day.scriptureReference,
           keyVerse: day.keyVerse ?? null,
+          version: day.scriptureVersion ?? null,
         }));
       return {
         name: noon.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }),
@@ -123,7 +126,7 @@ async function thisMonth(): Promise<Month | null> {
 
 const H2 = 'font-display text-[2rem] font-extrabold leading-[1.1] tracking-[-0.025em] sm:text-[2.75rem]';
 const INTRO =
-  'Next Level Devotional is a short devotion every day: a verse, a reading you can read, watch or hear, a question to reflect on, and a prayer.';
+  'Next Level Devotional is a short devotion every day: a scripture, a reading you can read, watch or hear, practical next steps to reflect on, a prayer and a confession.';
 
 export default async function HomePage() {
   const month = await thisMonth();
@@ -139,14 +142,22 @@ export default async function HomePage() {
       {today.keyVerse ? (
         <blockquote className="mt-7 max-w-xl border-l-[3px] border-coral pl-5 text-xl leading-relaxed text-white/90 sm:text-2xl">
           {today.keyVerse}
-          {today.reference ? <span className="mt-2 block text-base text-white/60">{today.reference}</span> : null}
+          {today.reference ? (
+            <span className="mt-2 block text-base text-white/60">
+              {today.reference}
+              {today.version ? ` (${today.version})` : null}
+            </span>
+          ) : null}
         </blockquote>
       ) : today.reference ? (
         <p className="mt-5 text-lg text-white/60">{today.reference}</p>
       ) : null}
       <p className="mt-7 max-w-lg leading-7 text-white/65">
-        Today’s devotion. Read it, hear it read aloud, and answer the day’s question in the Next Level Devotional app.
+        Today’s devotion. Read it, hear it read aloud, and write your reflection on the day’s next steps in the Next Level Devotional app.
       </p>
+      {today.keyVerse && quoteVersion(today.version)?.notice ? (
+        <p className="mt-6 max-w-lg text-xs leading-5 text-white/45">{quoteVersion(today.version)?.notice}</p>
+      ) : null}
     </>
   ) : (
     <>

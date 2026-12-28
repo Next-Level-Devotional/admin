@@ -20,7 +20,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: 'Next Level Devotional',
-  description: 'A daily devotion to read, watch or hear: a key verse, a reflection question and a prayer.',
+  description: 'A daily devotion to read, watch or hear: a scripture, practical next steps, a prayer and a confession.',
   icons: { icon: '/brand/nld-icon-mark.svg' },
 };
 
