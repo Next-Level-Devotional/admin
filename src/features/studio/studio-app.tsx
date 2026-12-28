@@ -5,12 +5,6 @@ import { Button } from '@/components/ui/button';
 import { StudioProvider, useStudio } from '@/features/studio/studio-provider';
 import { Shell } from '@/features/studio/shell';
 import { SignIn } from '@/features/studio/sign-in';
-import { Overview } from '@/features/studio/views/overview';
-import { Plan } from '@/features/studio/views/plan';
-import { Members } from '@/features/studio/views/members';
-import { Payments } from '@/features/studio/views/payments';
-import { Team } from '@/features/studio/views/team';
-import { AppVersion } from '@/features/studio/views/app-version';
 
 /** Loading screen: the 30 day bars fill in turn, led by a coral bar. */
 function Splash({ stalled, onRetry, onSignOut }: { stalled?: boolean; onRetry?: () => void; onSignOut?: () => void }) {
@@ -42,25 +36,7 @@ function Splash({ stalled, onRetry, onSignOut }: { stalled?: boolean; onRetry?: 
   );
 }
 
-function ActiveView() {
-  const studio = useStudio();
-  switch (studio.view) {
-    case 'plan':
-      return <Plan />;
-    case 'members':
-      return <Members />;
-    case 'payments':
-      return <Payments />;
-    case 'team':
-      return <Team />;
-    case 'app-version':
-      return <AppVersion />;
-    default:
-      return <Overview />;
-  }
-}
-
-function Gate() {
+function Gate({ children }: { children: React.ReactNode }) {
   const studio = useStudio();
   if (studio.restoring) return <Splash />;
   if (!studio.token) return <SignIn />;
@@ -69,16 +45,15 @@ function Gate() {
     return <Splash stalled={!studio.loading} onRetry={() => void studio.load()} onSignOut={() => void studio.signOut()} />;
   }
   return (
-    <Shell>
-      <ActiveView />
-    </Shell>
+    <Shell>{children}</Shell>
   );
 }
 
-export function StudioApp() {
+/** The studio around every section's page: sign-in, the loaded data and the shell. */
+export function StudioApp({ children }: { children: React.ReactNode }) {
   return (
     <StudioProvider>
-      <Gate />
+      <Gate>{children}</Gate>
     </StudioProvider>
   );
 }

@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -44,6 +45,7 @@ import type {
   TeamMember,
   View,
 } from '@/features/studio/types';
+import { VIEW_PATHS, viewForPath } from '@/features/studio/routes';
 import type { DayPayload } from '@/lib/devotion-import';
 import { addDays, dateLabel, monthLabel, monthOf, todayKey } from '@/lib/plan-dates';
 
@@ -66,7 +68,9 @@ function useStudioState() {
   const [loading, setLoading] = useState(false);
   const [signInError, setSignInError] = useState('');
 
-  const [view, setViewState] = useState<View>('overview');
+  // The section comes from the page address: each section is its own page.
+  const router = useRouter();
+  const view = viewForPath(usePathname());
   const [months, setMonths] = useState<MonthSummary[]>([]);
   /** Today and the six days after it, for the overview. */
   const [upcoming, setUpcoming] = useState<PlanDay[]>([]);
@@ -275,18 +279,23 @@ function useStudioState() {
     [],
   );
 
-  const setView = useCallback((next: View) => {
-    setViewState(next);
-    setOpenDate(null);
-    window.scrollTo({ top: 0 });
-  }, []);
+  const setView = useCallback(
+    (next: View) => {
+      setOpenDate(null);
+      router.push(VIEW_PATHS[next]);
+    },
+    [router],
+  );
 
   /** Opens the plan on a date's month, with that day's editor open. */
-  const openDay = useCallback((date: string | null) => {
-    setViewState('plan');
-    if (date) setPlanMonth(monthOf(date));
-    setOpenDate(date);
-  }, []);
+  const openDay = useCallback(
+    (date: string | null) => {
+      if (view !== 'plan') router.push(VIEW_PATHS.plan);
+      if (date) setPlanMonth(monthOf(date));
+      setOpenDate(date);
+    },
+    [router, view],
+  );
 
   async function signIn(email: string, password: string) {
     setSignInError('');
@@ -302,7 +311,6 @@ function useStudioState() {
       );
       if (!result.accessToken) throw new Error('The sign-in response did not include an access token.');
       setMember({ ...result.member, roles: [] });
-      setViewState('overview');
       setToken(result.accessToken);
       return true;
     } catch (error) {
