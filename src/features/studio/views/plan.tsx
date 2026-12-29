@@ -328,7 +328,7 @@ function MonthList({ days, past, onOpen }: { days: PlanDay[]; past: boolean; onO
     );
   }
   return (
-    <ul className="grid gap-px overflow-hidden rounded-xl border bg-border md:hidden">
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-xl border bg-border md:hidden">
       {days.map((day) => (
         <li key={day.date}>
           <button onClick={() => onOpen(day.date)} className="flex w-full items-center gap-3 bg-card px-3.5 py-3 text-left active:bg-muted">
