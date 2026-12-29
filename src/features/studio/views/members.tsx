@@ -164,7 +164,7 @@ export function Members() {
               <TableHead className="hidden md:table-cell">Country</TableHead>
               <TableHead className="hidden sm:table-cell">Joined</TableHead>
               <TableHead className="hidden lg:table-cell">Last in the app</TableHead>
-              <TableHead>Premium</TableHead>
+              <TableHead className="hidden sm:table-cell">Premium</TableHead>
               <TableHead className="w-0" />
             </TableRow>
           </TableHeader>
@@ -191,11 +191,14 @@ export function Members() {
                   <TableCell className="py-3">
                     <p className="max-w-[200px] truncate font-medium sm:max-w-[300px]">{item.name || item.email}</p>
                     {item.name && <p className="max-w-[200px] truncate text-xs text-muted-foreground sm:max-w-[300px]">{item.email}</p>}
+                    <div className="mt-1.5 sm:hidden">
+                      <AccessLabel access={item.access} />
+                    </div>
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground md:table-cell">{item.country ?? ''}</TableCell>
                   <TableCell className="hidden whitespace-nowrap tabular-nums text-muted-foreground sm:table-cell">{formatDate(item.joinedAt)}</TableCell>
                   <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{item.lastSeenInAppAt ? timeAgo(item.lastSeenInAppAt) : 'Never'}</TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <AccessLabel access={item.access} />
                   </TableCell>
                   <TableCell className="text-right">
