@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useState, type ReactNode } from 'react';
+import { useTheme } from 'next-themes';
 import {
   CalendarDays,
   PanelLeftClose,
@@ -12,7 +13,10 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   LogOut,
+  Monitor,
+  Moon,
   Search,
+  Sun,
   UserRound,
   Users,
   type LucideIcon,
@@ -33,6 +37,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -101,7 +107,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
       <AppSidebar onSearch={() => setPaletteOpen(true)} />
-      <SidebarInset className="md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:shadow-[0_1px_3px_rgb(16_24_40/0.06)]">
+      <SidebarInset className="md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:shadow-[0_1px_3px_rgb(16_24_40/0.06)] dark:md:peer-data-[variant=inset]:shadow-none">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 backdrop-blur md:rounded-t-xl">
           <div className="flex w-full min-w-0 items-center gap-1 px-4 lg:gap-2 lg:px-8">
             <HeaderTrigger />
@@ -153,7 +159,7 @@ const NAV_ICONS: Record<View, LucideIcon> = {
 
 /** Active item: a white raised pill, as if lifted off the sidebar. */
 const ITEM =
-  'h-9 gap-3 rounded-lg px-2.5 text-[14px] font-medium text-sidebar-foreground/80 hover:bg-black/[0.04] [&>svg]:size-[18px] [&>svg]:text-muted-foreground data-[active=true]:raised data-[active=true]:bg-white data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-foreground';
+  'h-9 gap-3 rounded-lg px-2.5 text-[14px] font-medium text-sidebar-foreground/80 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] [&>svg]:size-[18px] [&>svg]:text-muted-foreground data-[active=true]:raised data-[active=true]:bg-white data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-foreground';
 
 function AppSidebar({ onSearch }: { onSearch: () => void }) {
   const studio = useStudio();
@@ -243,7 +249,7 @@ function AppSidebar({ onSearch }: { onSearch: () => void }) {
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" className="rounded-lg hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04]">
+                <SidebarMenuButton size="lg" className="rounded-lg hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04] dark:hover:bg-white/[0.05] dark:data-[state=open]:bg-white/[0.05]">
                   <Avatar className="size-8 rounded-full">
                     <AvatarFallback className="rounded-full bg-primary text-xs font-semibold text-primary-foreground">{initials(name)}</AvatarFallback>
                   </Avatar>
@@ -260,6 +266,8 @@ function AppSidebar({ onSearch }: { onSearch: () => void }) {
                   <p className="truncate text-xs text-muted-foreground">{studio.member?.email}</p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <ThemeChoice />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => void studio.signOut()}>
                   <LogOut /> Sign out
                 </DropdownMenuItem>
@@ -269,6 +277,29 @@ function AppSidebar({ onSearch }: { onSearch: () => void }) {
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+const THEMES = [
+  { value: 'system', label: 'Same as device', icon: Monitor },
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+] as const;
+
+/** Light, dark, or the device's own setting (the default). Saved in this browser. */
+function ThemeChoice() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <>
+      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Appearance</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={theme ?? 'system'} onValueChange={setTheme}>
+        {THEMES.map((option) => (
+          <DropdownMenuRadioItem key={option.value} value={option.value} className="gap-2" onSelect={(event) => event.preventDefault()}>
+            <option.icon className="size-4 text-muted-foreground" /> {option.label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </>
   );
 }
 

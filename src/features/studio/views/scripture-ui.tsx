@@ -119,7 +119,7 @@ export function ScriptureText({ text, onOpen }: { text: string; onOpen: (ref: Sc
             tabIndex={0}
             onClick={() => onOpen(segment.ref!)}
             onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), onOpen(segment.ref!))}
-            className="cursor-pointer rounded-[3px] bg-[#EF2D3D]/10 font-semibold text-[#C41B29] underline decoration-[#EF2D3D]/40 underline-offset-2 [box-decoration-break:clone]"
+            className="cursor-pointer rounded-[3px] bg-[#EF2D3D]/10 font-semibold text-[#C41B29] underline decoration-[#EF2D3D]/40 dark:bg-[#EF2D3D]/20 dark:text-[#FF9AA2] underline-offset-2 [box-decoration-break:clone]"
           >
             {segment.text}
           </span>
