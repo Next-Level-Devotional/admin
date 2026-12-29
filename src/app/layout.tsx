@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Montserrat, Plus_Jakarta_Sans } from 'next/font/google';
 import { headers } from 'next/headers';
+import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
 import './globals.css';
 
@@ -27,12 +28,25 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   // Reading request headers renders every page per request, which is what
   // lets Next.js stamp each response's scripts with that request's CSP nonce.
-  headers();
+  const requestHeaders = headers();
+  // The admin follows the device's light or dark setting, and staff can pick
+  // one. The public site stays light.
+  const admin = (requestHeaders.get('host') ?? '').startsWith('admin.');
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+    <html lang="en" className={`${sans.variable} ${display.variable}`} suppressHydrationWarning>
       <body>
-        {children}
-        <Toaster richColors closeButton position="top-right" />
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+          storageKey="nld-admin-theme"
+          forcedTheme={admin ? undefined : 'light'}
+          nonce={requestHeaders.get('x-nonce') ?? undefined}
+        >
+          {children}
+          <Toaster richColors closeButton position="top-right" />
+        </ThemeProvider>
       </body>
     </html>
   );

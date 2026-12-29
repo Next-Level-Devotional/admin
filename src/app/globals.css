@@ -48,6 +48,49 @@
     --sidebar-border: 220 13% 91%;
     --sidebar-ring: 215 35% 55%;
   }
+
+  /*
+   * Dark: a deep midnight ground with cream text, so it still reads as the
+   * brand. Actions flip to cream on midnight; coral is lifted so it stays
+   * visible on the dark ground.
+   */
+  .dark {
+    --background: 216 45% 8%;
+    --foreground: 40 30% 94%;
+    --card: 216 40% 10%;
+    --card-foreground: 40 30% 94%;
+    --popover: 216 40% 11%;
+    --popover-foreground: 40 30% 94%;
+    --primary: 40 30% 94%;
+    --primary-foreground: 215 69% 14%;
+    --secondary: 216 30% 16%;
+    --secondary-foreground: 40 30% 94%;
+    --muted: 216 30% 14%;
+    --muted-foreground: 217 15% 68%;
+    --accent: 216 30% 17%;
+    --accent-foreground: 40 30% 94%;
+    --selected: 216 28% 22%;
+    --destructive: 355 80% 62%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 216 28% 19%;
+    --input: 216 24% 26%;
+    --ring: 215 45% 62%;
+    --coral: 355 86% 62%;
+    --coral-strong: 355 92% 72%;
+    --coral-soft: 355 45% 17%;
+    --success: 170 45% 58%;
+    --success-soft: 175 35% 14%;
+    --warning: 35 90% 62%;
+    --warning-soft: 35 55% 15%;
+    --sidebar-background: 216 47% 6%;
+    --sidebar-foreground: 220 15% 82%;
+    --sidebar-primary: 40 30% 94%;
+    --sidebar-primary-foreground: 215 69% 14%;
+    --sidebar-accent: 216 30% 14%;
+    --sidebar-accent-foreground: 40 30% 94%;
+    --sidebar-border: 216 28% 15%;
+    --sidebar-ring: 215 45% 62%;
+  }
 }
 
 @layer components {
@@ -55,6 +98,11 @@
   .raised {
     @apply border border-black/[0.08] bg-white;
     box-shadow: 0 1px 2px rgb(16 24 40 / 0.05), inset 0 -1px 0 rgb(16 24 40 / 0.04);
+  }
+
+  .dark .raised {
+    @apply border-white/[0.08] bg-white/[0.06];
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.04);
   }
 }
 
